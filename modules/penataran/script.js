@@ -5,7 +5,7 @@
  * KEMASKINI: Logik Daerah Dinamik disuntik pada Initialization.
  */
 
-import { PenataranService, PENATARAN_SCHEMA_VERSION } from '../../js/services/penataran.service.js?v=2026.6';
+import { PenataranService, PENATARAN_SCHEMA_VERSION } from '../../js/services/penataran.service.js?v=2026.7';
 import { SchoolService } from '../../js/services/school.service.js';
 import { APP_CONFIG } from '../../js/config/app.config.js';
 
@@ -21,7 +21,11 @@ let latestGuruCertStats = {
     evaluationYear: new Date().getFullYear() - 1,
     isEvaluationYear: true,
     bilGuru: 0,
+    totalCertCount: 0,
     breakdown: [],
+    totalPoints: 0,
+    maxPoints: 51,
+    pointsPercent: 0,
     averagePercent: 0,
     medianPercent: 0,
     score: 0
@@ -517,7 +521,11 @@ async function refreshGuruCertifications(kodSekolah, notifyUserOnZero = false) {
             evaluationYear,
             isEvaluationYear: true,
             bilGuru,
+            totalCertCount: 0,
             breakdown: [],
+            totalPoints: 0,
+            maxPoints: 51,
+            pointsPercent: 0,
             averagePercent: 0,
             medianPercent: 0,
             score: 0
@@ -584,7 +592,11 @@ async function handleGuruCertYearChange(newYear) {
             evaluationYear,
             isEvaluationYear: false,
             bilGuru,
+            totalCertCount: 0,
             breakdown: [],
+            totalPoints: 0,
+            maxPoints: 51,
+            pointsPercent: 0,
             averagePercent: 0,
             medianPercent: 0,
             score: 0
@@ -687,14 +699,20 @@ function renderGuruCertSummaryUI(stats, notifyUserOnZero) {
         return;
     }
 
-    const avgPercent = Number(stats.averagePercent ?? stats.medianPercent ?? 0);
-    const evalAvgPercent = Number(latestGuruCertStats.averagePercent ?? latestGuruCertStats.medianPercent ?? 0);
+    const totalPoints = Number(stats.totalPoints ?? 0);
+    const maxPoints = Number(stats.maxPoints ?? 51);
+    const pointsPercent = Number(stats.pointsPercent ?? (maxPoints > 0 ? (totalPoints / maxPoints) * 100 : 0));
+    const totalCertCount = Number(
+        stats.totalCertCount ?? (stats.breakdown || []).reduce((sum, item) => sum + (Number(item.jumlah) || 0), 0)
+    );
+    const evalTotalPoints = Number(latestGuruCertStats.totalPoints ?? 0);
+    const evalMaxPoints = Number(latestGuruCertStats.maxPoints ?? 51);
 
     const metaP = document.createElement('p');
     metaP.className = 'text-xs text-slate-600 font-medium leading-relaxed';
     metaP.textContent = isEvalYear
-        ? `Kiraan automatik rekod pensijilan GURU tahun ${activeViewYear} (Tahun Penilaian Rasmi) bagi ${stats.bilGuru} orang guru. Peratus purata 17 pensijilan: ${avgPercent.toFixed(2)}% (Skor Penilaian: ${stats.score} / 3).`
-        : `Paparan kemajuan rekod pensijilan GURU tahun ${activeViewYear} bagi ${stats.bilGuru} orang guru. Peratus purata 17 pensijilan tahun ${activeViewYear}: ${avgPercent.toFixed(2)}% (Simulasi: ${stats.score} / 3). Markah penilaian rasmi kekal dikira daripada tahun ${evaluationYear}: ${evalAvgPercent.toFixed(2)}% (${latestGuruCertStats.score} / 3).`;
+        ? `Kiraan automatik rekod pensijilan GURU tahun ${activeViewYear} (Tahun Penilaian Rasmi) bagi ${stats.bilGuru} orang guru. Jumlah mata terkumpul 17 pensijilan: ${totalPoints} / ${maxPoints} mata (${pointsPercent.toFixed(2)}%) — Markah Penilaian: ${stats.score} / 3.`
+        : `Paparan kemajuan rekod pensijilan GURU tahun ${activeViewYear} bagi ${stats.bilGuru} orang guru. Jumlah mata terkumpul tahun ${activeViewYear}: ${totalPoints} / ${maxPoints} mata (${pointsPercent.toFixed(2)}%) — Simulasi: ${stats.score} / 3. Markah penilaian rasmi kekal dikira daripada tahun ${evaluationYear}: ${evalTotalPoints} / ${evalMaxPoints} mata (${latestGuruCertStats.score} / 3).`;
     container.appendChild(metaP);
 
     const tableWrap = document.createElement('div');
@@ -706,7 +724,7 @@ function renderGuruCertSummaryUI(stats, notifyUserOnZero) {
     const thead = document.createElement('thead');
     thead.className = 'bg-slate-100 text-[10px] font-black uppercase text-slate-500 border-b border-slate-200';
     const headTr = document.createElement('tr');
-    ['Sijil Profesional Guru', 'Bilangan', 'Peratus (%)'].forEach((heading, idx) => {
+    ['Sijil Profesional Guru', 'Bilangan', 'Peratus (%)', 'Mata (0–3)'].forEach((heading, idx) => {
         const th = document.createElement('th');
         th.className = idx === 0 ? 'px-4 py-2.5' : 'px-4 py-2.5 text-center';
         th.textContent = heading;
@@ -731,9 +749,17 @@ function renderGuruCertSummaryUI(stats, notifyUserOnZero) {
         tdPct.className = 'px-4 py-2 text-center font-bold text-blue-700';
         tdPct.textContent = `${item.peratus.toFixed(2)}%`;
 
+        const itemMata = Number(
+            item.mata ?? (item.peratus > 70 ? 3 : (item.peratus > 30 ? 2 : ((item.peratus > 0 || item.jumlah > 0) ? 1 : 0)))
+        );
+        const tdMata = document.createElement('td');
+        tdMata.className = 'px-4 py-2 text-center font-black text-emerald-700';
+        tdMata.textContent = String(itemMata);
+
         tr.appendChild(tdNama);
         tr.appendChild(tdBil);
         tr.appendChild(tdPct);
+        tr.appendChild(tdMata);
         tbody.appendChild(tr);
     });
     table.appendChild(tbody);
@@ -744,19 +770,24 @@ function renderGuruCertSummaryUI(stats, notifyUserOnZero) {
 
     const tdFootLabel = document.createElement('td');
     tdFootLabel.className = 'px-4 py-2.5';
-    tdFootLabel.textContent = 'Peratus Purata Keseluruhan (17 Pensijilan)';
+    tdFootLabel.textContent = 'Jumlah Mata Terkumpul (17 Pensijilan)';
 
-    const tdFootSpacer = document.createElement('td');
-    tdFootSpacer.className = 'px-4 py-2.5 text-center text-slate-500';
-    tdFootSpacer.textContent = '-';
+    const tdFootCount = document.createElement('td');
+    tdFootCount.className = 'px-4 py-2.5 text-center text-slate-700';
+    tdFootCount.textContent = String(totalCertCount);
 
-    const tdFootAvg = document.createElement('td');
-    tdFootAvg.className = 'px-4 py-2.5 text-center text-emerald-700';
-    tdFootAvg.textContent = `${avgPercent.toFixed(2)}%`;
+    const tdFootPct = document.createElement('td');
+    tdFootPct.className = 'px-4 py-2.5 text-center text-blue-700';
+    tdFootPct.textContent = `${pointsPercent.toFixed(2)}%`;
+
+    const tdFootPoints = document.createElement('td');
+    tdFootPoints.className = 'px-4 py-2.5 text-center text-emerald-700';
+    tdFootPoints.textContent = `${totalPoints} / ${maxPoints} (${stats.score} Markah)`;
 
     footTr.appendChild(tdFootLabel);
-    footTr.appendChild(tdFootSpacer);
-    footTr.appendChild(tdFootAvg);
+    footTr.appendChild(tdFootCount);
+    footTr.appendChild(tdFootPct);
+    footTr.appendChild(tdFootPoints);
     tfoot.appendChild(footTr);
     table.appendChild(tfoot);
 
@@ -1151,12 +1182,13 @@ function buildReviewRows(answers) {
         status: dcsOpt ? dcsOpt.label : 'BELUM DIISI'
     });
 
-    const evalAvgScoreText = Number(latestGuruCertStats.averagePercent ?? latestGuruCertStats.medianPercent ?? 0);
+    const evalTotalPoints = Number(latestGuruCertStats.totalPoints ?? 0);
+    const evalMaxPoints = Number(latestGuruCertStats.maxPoints ?? 51);
     rows.push({
         title: `Program Pensijilan — Pensijilan Guru Tahun Sebelum (${latestGuruCertStats.targetYear})`,
         status: latestGuruCertStats.blocked
             ? 'BILANGAN GURU = 0 (PERLU KEMASKINI)'
-            : `Purata ${evalAvgScoreText.toFixed(2)}% (${latestGuruCertStats.bilGuru} guru | Skor ${latestGuruCertStats.score}/3)`
+            : `${evalTotalPoints} / ${evalMaxPoints} Mata (${latestGuruCertStats.bilGuru} guru | Markah ${latestGuruCertStats.score}/3)`
     });
 
     const lamanOpt = LAMAN_RASMI_OPTIONS.find((o) => o.value === answers.laman_rasmi_sekolah);

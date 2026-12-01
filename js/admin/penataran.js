@@ -517,7 +517,79 @@ function renderJadualPenataran() {
   tbody.appendChild(fragment);
 }
 
+function resolveCertMethod3Summary(certStats) {
+  const safeStats = certStats && typeof certStats === "object" ? certStats : {};
+  const blocked = Boolean(safeStats.blocked);
+  const bilGuru = Number(safeStats.bilGuru) || 0;
+  const maxPoints = Number(safeStats.maxPoints) || TARGET_GURU_CERTIFICATES.length * 3;
+
+  if (blocked) {
+    return {
+      blocked: true,
+      bilGuru: 0,
+      totalPoints: 0,
+      maxPoints,
+      pointsPercent: 0,
+      score: 0,
+      breakdownMap: new Map()
+    };
+  }
+
+  const breakdownMap = new Map();
+  if (Array.isArray(safeStats.breakdown)) {
+    safeStats.breakdown.forEach((b) => {
+      if (b && b.nama) {
+        const key = String(b.nama).trim().toUpperCase();
+        const jumlah = Number(b.jumlah) || 0;
+        const peratus = Number(b.peratus) || 0;
+        const mata =
+          b.mata !== undefined && b.mata !== null
+            ? Number(b.mata)
+            : peratus > 70
+              ? 3
+              : peratus > 30
+                ? 2
+                : peratus > 0 || jumlah > 0
+                  ? 1
+                  : 0;
+        breakdownMap.set(key, { jumlah, peratus, mata });
+      }
+    });
+  }
+
+  let computedTotalPoints = 0;
+  TARGET_GURU_CERTIFICATES.forEach((certName) => {
+    const entry = breakdownMap.get(certName);
+    if (entry) {
+      computedTotalPoints += entry.mata;
+    }
+  });
+
+  const totalPoints =
+    safeStats.totalPoints !== undefined && safeStats.totalPoints !== null
+      ? Number(safeStats.totalPoints)
+      : computedTotalPoints;
+  const pointsPercent =
+    safeStats.pointsPercent !== undefined && safeStats.pointsPercent !== null
+      ? Number(safeStats.pointsPercent)
+      : maxPoints > 0
+        ? Number(((totalPoints / maxPoints) * 100).toFixed(2))
+        : 0;
+  const score = totalPoints >= 35 ? 3 : totalPoints >= 18 ? 2 : totalPoints >= 1 ? 1 : 0;
+
+  return {
+    blocked: false,
+    bilGuru,
+    totalPoints,
+    maxPoints,
+    pointsPercent,
+    score,
+    breakdownMap
+  };
+}
+
 function buildDetailItemList(jawapan, certStats) {
+  const certSummary = resolveCertMethod3Summary(certStats);
   const dcsMap = {
     BEGINNER_NOVICE: "Beginner Novice",
     INTERMEDIATE_ADVANCED: "Intermediate Advanced",
@@ -568,8 +640,8 @@ function buildDetailItemList(jawapan, certStats) {
     ],
     [
       "Program Pensijilan — Pensijilan Guru Tahun Sebelum",
-      certStats && !certStats.blocked
-        ? `Purata ${Number(certStats.averagePercent ?? certStats.medianPercent ?? 0).toFixed(2)}% (${certStats.bilGuru || 0} guru)`
+      !certSummary.blocked
+        ? `${certSummary.totalPoints} / ${certSummary.maxPoints} Mata (${certSummary.bilGuru} guru | Markah ${certSummary.score}/3)`
         : "Bilangan Guru = 0 (Tiada Kiraan)"
     ],
     [
@@ -602,7 +674,8 @@ function extractComponentBreakdown(dimensi) {
     INNOVATOR: 3
   };
   const legacyDcsScore = jawapan.dcs_tahun_sebelum ? (dcsScoreMap[jawapan.dcs_tahun_sebelum] || 0) : 0;
-  const legacyPensijilanScore = certStats && !certStats.blocked ? (Number(certStats.score) || 0) : 0;
+  const certSummary = resolveCertMethod3Summary(certStats);
+  const legacyPensijilanScore = !certSummary.blocked ? certSummary.score : 0;
 
   const skorIct = komponen.penyelaras_ict ? (Number(komponen.penyelaras_ict.skor) || 0) : 0;
   const maxIct = komponen.penyelaras_ict && komponen.penyelaras_ict.maksimum ? Number(komponen.penyelaras_ict.maksimum) : 15;
@@ -932,14 +1005,9 @@ window.paparButiranPenataran = function (kod) {
   tableWrap.appendChild(table);
   wrapper.appendChild(tableWrap);
 
-  const breakdownMap = new Map();
-  if (Array.isArray(certStats.breakdown)) {
-    certStats.breakdown.forEach((b) => {
-      if (b && b.nama) {
-        breakdownMap.set(String(b.nama).trim().toUpperCase(), b);
-      }
-    });
-  }
+  const certSummary = resolveCertMethod3Summary(certStats);
+  const breakdownMap = certSummary.breakdownMap;
+  let totalCertCount = 0;
 
   const certSection = document.createElement("div");
   certSection.className = "space-y-2";
@@ -949,14 +1017,14 @@ window.paparButiranPenataran = function (kod) {
     "px-3.5 py-2.5 rounded-xl bg-indigo-50 border border-indigo-200 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-indigo-900";
 
   const certHeaderTitle = document.createElement("span");
-  certHeaderTitle.textContent = "Senarai Peratusan Pensijilan Profesional Guru";
+  certHeaderTitle.textContent = "Senarai Mata & Peratusan Pensijilan Profesional Guru";
 
   const certHeaderMedian = document.createElement("span");
   certHeaderMedian.className =
     "px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-black uppercase tracking-wider";
   certHeaderMedian.textContent =
-    certStats && !certStats.blocked
-      ? `Purata: ${Number(certStats.averagePercent ?? certStats.medianPercent ?? 0).toFixed(2)}% (${certStats.bilGuru || 0} Guru)`
+    !certSummary.blocked
+      ? `Jumlah Mata: ${certSummary.totalPoints} / ${certSummary.maxPoints} (${certSummary.pointsPercent.toFixed(2)}% | Markah ${certSummary.score}/3 | ${certSummary.bilGuru} Guru)`
       : "Bilangan Guru = 0 (Tiada Kiraan)";
 
   certHeaderBar.appendChild(certHeaderTitle);
@@ -973,7 +1041,7 @@ window.paparButiranPenataran = function (kod) {
   certThead.className =
     "bg-indigo-50/70 text-[10px] font-black uppercase text-indigo-800 border-b border-indigo-100";
   const certHeadTr = document.createElement("tr");
-  ["Sijil Profesional Guru (17 Sijil)", "Bilangan", "Peratus (%)"].forEach((h, i) => {
+  ["Sijil Profesional Guru (17 Sijil)", "Bilangan", "Peratus (%)", "Mata (0–3)"].forEach((h, i) => {
     const th = document.createElement("th");
     th.className = i === 0 ? "px-3 py-2.5" : "px-3 py-2.5 text-center";
     th.textContent = h;
@@ -985,9 +1053,11 @@ window.paparButiranPenataran = function (kod) {
   const certTbody = document.createElement("tbody");
   certTbody.className = "divide-y divide-slate-100";
   TARGET_GURU_CERTIFICATES.forEach((certName) => {
-    const entry = breakdownMap.get(certName) || { jumlah: 0, peratus: 0 };
+    const entry = breakdownMap.get(certName) || { jumlah: 0, peratus: 0, mata: 0 };
     const countVal = Number(entry.jumlah) || 0;
     const pctVal = Number(entry.peratus) || 0;
+    const mataVal = Number(entry.mata) || 0;
+    totalCertCount += countVal;
     const tr = document.createElement("tr");
     if (countVal > 0) {
       tr.className = "bg-indigo-50/30";
@@ -1008,13 +1078,49 @@ window.paparButiranPenataran = function (kod) {
         : "px-3 py-2 text-center font-bold text-slate-400";
     tdPct.textContent = `${pctVal.toFixed(2)}%`;
 
+    const tdMata = document.createElement("td");
+    tdMata.className =
+      mataVal > 0
+        ? "px-3 py-2 text-center font-black text-emerald-700"
+        : "px-3 py-2 text-center font-bold text-slate-400";
+    tdMata.textContent = String(mataVal);
+
     tr.appendChild(tdNama);
     tr.appendChild(tdBil);
     tr.appendChild(tdPct);
+    tr.appendChild(tdMata);
     certTbody.appendChild(tr);
   });
 
   certTable.appendChild(certTbody);
+
+  const certTfoot = document.createElement("tfoot");
+  certTfoot.className = "bg-emerald-50 border-t-2 border-emerald-200 font-black text-emerald-900";
+  const certFootTr = document.createElement("tr");
+
+  const tdCertFootLabel = document.createElement("td");
+  tdCertFootLabel.className = "px-3 py-2.5";
+  tdCertFootLabel.textContent = "Jumlah Mata Terkumpul (17 Sijil)";
+
+  const tdCertFootCount = document.createElement("td");
+  tdCertFootCount.className = "px-3 py-2.5 text-center text-slate-700";
+  tdCertFootCount.textContent = String(totalCertCount);
+
+  const tdCertFootPct = document.createElement("td");
+  tdCertFootPct.className = "px-3 py-2.5 text-center text-indigo-700";
+  tdCertFootPct.textContent = `${certSummary.pointsPercent.toFixed(2)}%`;
+
+  const tdCertFootPoints = document.createElement("td");
+  tdCertFootPoints.className = "px-3 py-2.5 text-center text-emerald-700";
+  tdCertFootPoints.textContent = `${certSummary.totalPoints} / ${certSummary.maxPoints} (${certSummary.score} Markah)`;
+
+  certFootTr.appendChild(tdCertFootLabel);
+  certFootTr.appendChild(tdCertFootCount);
+  certFootTr.appendChild(tdCertFootPct);
+  certFootTr.appendChild(tdCertFootPoints);
+  certTfoot.appendChild(certFootTr);
+  certTable.appendChild(certTfoot);
+
   certWrap.appendChild(certTable);
   certSection.appendChild(certWrap);
   wrapper.appendChild(certSection);
@@ -1116,7 +1222,7 @@ window.eksportPenataranCSV = function () {
   }
 
   let csvContent =
-    `BIL,KOD SEKOLAH,NAMA SEKOLAH,DAERAH,BIL GURU,BIL MURID,TARIKH SERAHAN,SKOR PENYELARAS ICT (MAX 15),SKOR ADMIN DELIMA (MAX 15),SKOR PPDM (MAX 9),SKOR DCS (MAX 3),SKOR PROGRAM PENSIJILAN (MAX 3),SKOR KEISTIMEWAAN SEKOLAH (MAX 9),PURATA PENSIJILAN GURU (%),JUMLAH SKOR (MAX 54),PERATUS,PENARAFAN BINTANG,${TARGET_GURU_CERTIFICATES.map((c) => `"${c}"`).join(",")}\n`;
+    `BIL,KOD SEKOLAH,NAMA SEKOLAH,DAERAH,BIL GURU,BIL MURID,TARIKH SERAHAN,SKOR PENYELARAS ICT (MAX 15),SKOR ADMIN DELIMA (MAX 15),SKOR PPDM (MAX 9),SKOR DCS (MAX 3),SKOR PROGRAM PENSIJILAN (MAX 3),SKOR KEISTIMEWAAN SEKOLAH (MAX 9),JUMLAH MATA PENSIJILAN (MAX 51),PERATUS MATA PENSIJILAN (%),JUMLAH SKOR (MAX 54),PERATUS,PENARAFAN BINTANG,${TARGET_GURU_CERTIFICATES.map((c) => `"${c}"`).join(",")}\n`;
 
   const senaraiKodPPD = APP_CONFIG.PPD_MAPPING
     ? Object.keys(APP_CONFIG.PPD_MAPPING)
@@ -1136,20 +1242,20 @@ window.eksportPenataranCSV = function () {
     const dimensi = s.skor_dimensi || {};
     const breakdown = extractComponentBreakdown(dimensi);
     const certStats = dimensi.pensijilan_guru || {};
-    const medianCert = certStats.blocked
+    const certSummary = resolveCertMethod3Summary(certStats);
+    const certPointsDisplay = certSummary.blocked
       ? "0 (BIL GURU = 0)"
-      : (certStats.averagePercent ?? certStats.medianPercent ?? 0);
-    const breakdownMap = new Map();
-    if (Array.isArray(certStats.breakdown)) {
-      certStats.breakdown.forEach((b) => {
-        if (b && b.nama) {
-          breakdownMap.set(String(b.nama).trim().toUpperCase(), b.jumlah ?? 0);
-        }
-      });
-    }
-    const certCounts = TARGET_GURU_CERTIFICATES.map((certName) =>
-      certStats.blocked ? 0 : (breakdownMap.get(certName) ?? 0)
-    );
+      : certSummary.totalPoints;
+    const certPointsPctDisplay = certSummary.blocked
+      ? "0"
+      : certSummary.pointsPercent.toFixed(2);
+    const certCounts = TARGET_GURU_CERTIFICATES.map((certName) => {
+      if (certSummary.blocked) {
+        return 0;
+      }
+      const entry = certSummary.breakdownMap.get(certName);
+      return entry ? entry.jumlah : 0;
+    });
 
     const row = [
       index + 1,
@@ -1165,7 +1271,8 @@ window.eksportPenataranCSV = function () {
       breakdown.skorDcs,
       breakdown.skorPensijilan,
       breakdown.skorKeistimewaan,
-      `"${String(medianCert).replace(/"/g, '""')}"`,
+      `"${String(certPointsDisplay).replace(/"/g, '""')}"`,
+      `"${String(certPointsPctDisplay).replace(/"/g, '""')}"`,
       s.jumlah_skor ?? 0,
       s.peratus ?? 0,
       String(s.penarafan || "").replace(/,/g, ""),

@@ -58,14 +58,27 @@ async function resolveDbClient() {
     return client || getDatabaseClient();
 }
 
-function calculateCertScore(averagePercent, totalCertCount = 0) {
-    if (averagePercent >= 71) {
+function calculateCertItemPoint(percent, count = 0) {
+    if (percent > 70) {
         return 3;
     }
-    if (averagePercent >= 31) {
+    if (percent > 30) {
         return 2;
     }
-    if (averagePercent > 0 || totalCertCount > 0) {
+    if (percent > 0 || count > 0) {
+        return 1;
+    }
+    return 0;
+}
+
+function calculateCertScoreFromPoints(totalPoints) {
+    if (totalPoints >= 35) {
+        return 3;
+    }
+    if (totalPoints >= 18) {
+        return 2;
+    }
+    if (totalPoints >= 1) {
         return 1;
     }
     return 0;
@@ -190,7 +203,11 @@ export const PenataranService = {
                 evaluationYear,
                 isEvaluationYear: resolvedYear === evaluationYear,
                 bilGuru: 0,
+                totalCertCount: 0,
                 breakdown: [],
+                totalPoints: 0,
+                maxPoints: TARGET_GURU_CERTIFICATES.length * 3,
+                pointsPercent: 0,
                 averagePercent: 0,
                 medianPercent: 0,
                 score: 0
@@ -221,10 +238,12 @@ export const PenataranService = {
             }).length;
             totalCertCount += count;
             const percent = Number(((count / totalGuru) * 100).toFixed(2));
+            const mata = calculateCertItemPoint(percent, count);
             return {
                 nama: certName,
                 jumlah: count,
-                peratus: percent
+                peratus: percent,
+                mata
             };
         });
 
@@ -233,7 +252,12 @@ export const PenataranService = {
             ? totalPercentSum / TARGET_GURU_CERTIFICATES.length
             : 0;
         const averagePercent = Number(rawAverage.toFixed(2));
-        const score = calculateCertScore(averagePercent, totalCertCount);
+        const totalPoints = breakdown.reduce((sum, item) => sum + item.mata, 0);
+        const maxPoints = TARGET_GURU_CERTIFICATES.length * 3;
+        const pointsPercent = maxPoints > 0
+            ? Number(((totalPoints / maxPoints) * 100).toFixed(2))
+            : 0;
+        const score = calculateCertScoreFromPoints(totalPoints);
 
         return {
             blocked: false,
@@ -242,7 +266,11 @@ export const PenataranService = {
             evaluationYear,
             isEvaluationYear: resolvedYear === evaluationYear,
             bilGuru: totalGuru,
+            totalCertCount,
             breakdown,
+            totalPoints,
+            maxPoints,
+            pointsPercent,
             averagePercent,
             medianPercent: averagePercent,
             score
