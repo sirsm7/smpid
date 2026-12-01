@@ -2,7 +2,7 @@ import { envReady } from "../config/config.js";
 import { APP_CONFIG } from "../config/app.config.js";
 import { initDatabaseClient } from "../core/db.js";
 import { RealtimeManager } from "../core/realtime.js";
-import { PenataranService, PENATARAN_SCHEMA_VERSION, TARGET_GURU_CERTIFICATES } from "../services/penataran.service.js?v=2026.6";
+import { PenataranService, PENATARAN_SCHEMA_VERSION, TARGET_GURU_CERTIFICATES } from "../services/penataran.service.js?v=2026.7";
 import { toggleLoading } from "../core/helpers.js";
 
 let masterPenataranList = [];
@@ -569,7 +569,7 @@ function buildDetailItemList(jawapan, certStats) {
     [
       "Program Pensijilan — Pensijilan Guru Tahun Sebelum",
       certStats && !certStats.blocked
-        ? `Median ${Number(certStats.medianPercent || 0).toFixed(2)}% (${certStats.bilGuru || 0} guru)`
+        ? `Purata ${Number(certStats.averagePercent ?? certStats.medianPercent ?? 0).toFixed(2)}% (${certStats.bilGuru || 0} guru)`
         : "Bilangan Guru = 0 (Tiada Kiraan)"
     ],
     [
@@ -956,7 +956,7 @@ window.paparButiranPenataran = function (kod) {
     "px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-black uppercase tracking-wider";
   certHeaderMedian.textContent =
     certStats && !certStats.blocked
-      ? `Median: ${Number(certStats.medianPercent || 0).toFixed(2)}% (${certStats.bilGuru || 0} Guru)`
+      ? `Purata: ${Number(certStats.averagePercent ?? certStats.medianPercent ?? 0).toFixed(2)}% (${certStats.bilGuru || 0} Guru)`
       : "Bilangan Guru = 0 (Tiada Kiraan)";
 
   certHeaderBar.appendChild(certHeaderTitle);
@@ -1036,16 +1036,23 @@ window.paparButiranPenataran = function (kod) {
 };
 
 window.padamRekodPenataran = async function (kod, recordId = null) {
-  if (deleteBusy || !kod) {
+  const isObj = kod && typeof kod === "object";
+  const rawKod = isObj ? (kod.kod_sekolah || "") : kod;
+  const rawId = isObj ? (kod.id || recordId) : recordId;
+
+  if (deleteBusy || (!rawKod && !rawId)) {
     return;
   }
 
-  const normalizedKod = String(kod).trim().toUpperCase();
+  const normalizedKod = String(rawKod || "").trim().toUpperCase();
   const matchedItem = masterPenataranList.find(
-    (r) => String(r.kod_sekolah || "").trim().toUpperCase() === normalizedKod
+    (r) =>
+      (rawId && String(r.id) === String(rawId)) ||
+      (normalizedKod && String(r.kod_sekolah || "").trim().toUpperCase() === normalizedKod)
   );
-  const resolvedRecordId = recordId || (matchedItem ? matchedItem.id : null);
-  const schoolTitle = matchedItem && matchedItem.nama_sekolah ? `${matchedItem.nama_sekolah} (${normalizedKod})` : normalizedKod;
+  const resolvedRecordId = rawId || (matchedItem ? matchedItem.id : null);
+  const displayKod = normalizedKod || (matchedItem && matchedItem.kod_sekolah ? String(matchedItem.kod_sekolah).trim().toUpperCase() : "REKOD");
+  const schoolTitle = matchedItem && matchedItem.nama_sekolah ? `${matchedItem.nama_sekolah} (${displayKod})` : displayKod;
 
   const result = await showAlert({
     title: `Reset Markah ${schoolTitle}?`,
@@ -1067,18 +1074,20 @@ window.padamRekodPenataran = async function (kod, recordId = null) {
   try {
     await envReady;
     await initDatabaseClient();
-    await PenataranService.deleteRecord(normalizedKod, resolvedRecordId);
+    await PenataranService.resetSchoolRecord(displayKod === "REKOD" ? "" : displayKod, resolvedRecordId);
 
-    masterPenataranList = masterPenataranList.filter(
-      (r) => String(r.kod_sekolah || "").trim().toUpperCase() !== normalizedKod
-    );
+    masterPenataranList = masterPenataranList.filter((r) => {
+      const sameId = resolvedRecordId && String(r.id) === String(resolvedRecordId);
+      const sameKod = displayKod !== "REKOD" && String(r.kod_sekolah || "").trim().toUpperCase() === displayKod;
+      return !sameId && !sameKod;
+    });
     window.applyFilterPenataran();
     toggleLoading(false);
 
     await showAlert({
       icon: "success",
       title: "Markah Direset",
-      text: `Rekod dan markah bagi ${normalizedKod} telah dipadam dan ditetapkan semula.`,
+      text: `Rekod dan markah bagi ${displayKod} telah dipadam dan ditetapkan semula.`,
       timer: 1500,
       showConfirmButton: false
     });
@@ -1107,7 +1116,7 @@ window.eksportPenataranCSV = function () {
   }
 
   let csvContent =
-    `BIL,KOD SEKOLAH,NAMA SEKOLAH,DAERAH,BIL GURU,BIL MURID,TARIKH SERAHAN,SKOR PENYELARAS ICT (MAX 15),SKOR ADMIN DELIMA (MAX 15),SKOR PPDM (MAX 9),SKOR DCS (MAX 3),SKOR PROGRAM PENSIJILAN (MAX 3),SKOR KEISTIMEWAAN SEKOLAH (MAX 9),MEDIAN PENSIJILAN GURU (%),JUMLAH SKOR (MAX 54),PERATUS,PENARAFAN BINTANG,${TARGET_GURU_CERTIFICATES.map((c) => `"${c}"`).join(",")}\n`;
+    `BIL,KOD SEKOLAH,NAMA SEKOLAH,DAERAH,BIL GURU,BIL MURID,TARIKH SERAHAN,SKOR PENYELARAS ICT (MAX 15),SKOR ADMIN DELIMA (MAX 15),SKOR PPDM (MAX 9),SKOR DCS (MAX 3),SKOR PROGRAM PENSIJILAN (MAX 3),SKOR KEISTIMEWAAN SEKOLAH (MAX 9),PURATA PENSIJILAN GURU (%),JUMLAH SKOR (MAX 54),PERATUS,PENARAFAN BINTANG,${TARGET_GURU_CERTIFICATES.map((c) => `"${c}"`).join(",")}\n`;
 
   const senaraiKodPPD = APP_CONFIG.PPD_MAPPING
     ? Object.keys(APP_CONFIG.PPD_MAPPING)
@@ -1129,7 +1138,7 @@ window.eksportPenataranCSV = function () {
     const certStats = dimensi.pensijilan_guru || {};
     const medianCert = certStats.blocked
       ? "0 (BIL GURU = 0)"
-      : (certStats.medianPercent ?? 0);
+      : (certStats.averagePercent ?? certStats.medianPercent ?? 0);
     const breakdownMap = new Map();
     if (Array.isArray(certStats.breakdown)) {
       certStats.breakdown.forEach((b) => {
