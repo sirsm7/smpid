@@ -284,10 +284,14 @@ function createVerticalRadioGroup(name, options) {
         input.addEventListener('change', () => calculateScore());
 
         const box = document.createElement('div');
-        box.className = 'min-h-[44px] p-3.5 rounded-xl border-2 border-slate-200 bg-white text-slate-700 text-xs font-bold leading-relaxed flex items-center gap-3 hover:border-blue-300 peer-checked:border-blue-600 peer-checked:bg-blue-50 peer-checked:text-blue-900 transition-all shadow-sm';
+        box.className = 'min-h-[44px] p-3.5 rounded-xl border-2 border-slate-200 bg-white text-slate-700 text-xs font-bold leading-relaxed flex items-center gap-3 hover:border-emerald-300 peer-checked:border-emerald-600 peer-checked:bg-emerald-50 peer-checked:text-emerald-900 peer-checked:[&_.option-dot]:border-emerald-600 peer-checked:[&_.option-dot]:bg-emerald-600 peer-checked:[&_.option-tick]:opacity-100 peer-checked:[&_.option-tick]:scale-100 transition-all shadow-sm';
 
         const dot = document.createElement('span');
-        dot.className = 'w-4 h-4 rounded-full border-2 border-slate-300 flex-shrink-0 bg-white';
+        dot.className = 'option-dot w-5 h-5 rounded-full border-2 border-slate-300 flex-shrink-0 bg-white flex items-center justify-center transition-all';
+
+        const tickIcon = document.createElement('i');
+        tickIcon.className = 'option-tick fas fa-check text-[10px] text-white opacity-0 scale-50 transition-all';
+        dot.appendChild(tickIcon);
 
         const textSpan = document.createElement('span');
         textSpan.className = 'wrap-safe';
