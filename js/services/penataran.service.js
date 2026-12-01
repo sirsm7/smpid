@@ -7,7 +7,30 @@
 import { envReady } from '../config/config.js';
 import { initDatabaseClient, getDatabaseClient } from '../core/db.js';
 
-export const PENATARAN_SCHEMA_VERSION = '2026.2-pds';
+export const PENATARAN_SCHEMA_VERSION = '2026.3-pds';
+
+export const PENATARAN_SECTIONS = Object.freeze([
+    Object.freeze({
+        id: 'pppdm',
+        tajuk: 'PPPDM',
+        subtajuk: 'Pelan Pemerkasaan Pendidikan Digital Murid'
+    }),
+    Object.freeze({
+        id: 'dcs',
+        tajuk: 'DCS',
+        subtajuk: 'Digital Competency Score'
+    }),
+    Object.freeze({
+        id: 'dcs_pensijilan',
+        tajuk: 'DCS dan Pensijilan',
+        subtajuk: 'PROGRAM PENSIJILAN'
+    }),
+    Object.freeze({
+        id: 'keistimewaan_sekolah',
+        tajuk: 'Keistimewaan Sekolah',
+        subtajuk: 'Keistimewaan Sekolah'
+    })
+]);
 
 export const TARGET_GURU_CERTIFICATES = Object.freeze([
     'GEMINI CERTIFIED EDUCATOR',
@@ -38,6 +61,28 @@ function calculateMedian(values) {
     return sorted[mid];
 }
 
+export function normalizePenataranRecord(record) {
+    if (!record || typeof record !== 'object') {
+        return record;
+    }
+    const rawDimensi =
+        record.skor_dimensi && typeof record.skor_dimensi === 'object' && !Array.isArray(record.skor_dimensi)
+            ? { ...record.skor_dimensi }
+            : {};
+
+    if (
+        rawDimensi.keistimewaan_sekolah === undefined &&
+        rawDimensi['Keistimewaan Sekolah / Jaringan & Jalinan'] !== undefined
+    ) {
+        rawDimensi.keistimewaan_sekolah = rawDimensi['Keistimewaan Sekolah / Jaringan & Jalinan'];
+    }
+
+    return {
+        ...record,
+        skor_dimensi: rawDimensi
+    };
+}
+
 export const PenataranService = {
     /**
      * Menyimpan atau mengemaskini (Upsert) laporan penataran sekolah.
@@ -46,9 +91,10 @@ export const PenataranService = {
      */
     async submitReport(payload) {
         const db = await resolveDbClient();
+        const normalizedPayload = normalizePenataranRecord(payload || {});
         const cleanPayload = {
-            ...payload,
-            kod_sekolah: String(payload.kod_sekolah || '').trim().toUpperCase(),
+            ...normalizedPayload,
+            kod_sekolah: String(normalizedPayload.kod_sekolah || '').trim().toUpperCase(),
             schema_versi: PENATARAN_SCHEMA_VERSION,
             updated_at: new Date().toISOString()
         };
@@ -89,7 +135,7 @@ export const PenataranService = {
             .maybeSingle();
 
         if (error) throw error;
-        return data;
+        return normalizePenataranRecord(data);
     },
 
     async getGuruCertStatsPreviousYear(kodSekolah, bilGuru, currentYear = new Date().getFullYear()) {
@@ -166,7 +212,7 @@ export const PenataranService = {
             .order('jumlah_skor', { ascending: false });
 
         if (error) throw error;
-        return data;
+        return Array.isArray(data) ? data.map(normalizePenataranRecord) : [];
     },
 
     async deleteRecord(kodSekolah) {

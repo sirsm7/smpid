@@ -5,7 +5,7 @@
  * KEMASKINI: Logik Daerah Dinamik disuntik pada Initialization.
  */
 
-import { PenataranService, PENATARAN_SCHEMA_VERSION } from '../../js/services/penataran.service.js?v=2026.3';
+import { PenataranService, PENATARAN_SCHEMA_VERSION } from '../../js/services/penataran.service.js?v=2026.4';
 import { SchoolService } from '../../js/services/school.service.js';
 import { APP_CONFIG } from '../../js/config/app.config.js';
 
@@ -61,7 +61,9 @@ const INOVASI_DIGITAL_OPTIONS = [
 const COMPONENT_MAX_SCORES = Object.freeze({
     penyelaras_ict: 15,
     admin_delima: 15,
-    ppdm: 15,
+    ppdm: 9,
+    dcs: 3,
+    pensijilan: 3,
     keistimewaan: 9,
     total: 54
 });
@@ -190,7 +192,7 @@ async function initPenataran() {
             }
 
             const dimData = existingReport.skor_dimensi;
-            if (dimData && dimData.versi === PENATARAN_SCHEMA_VERSION && dimData.jawapan) {
+            if (dimData && dimData.jawapan) {
                 hydrateSavedAnswers(dimData.jawapan);
             }
         }
@@ -399,6 +401,13 @@ function setupFormUI() {
         cardBukanPpdm.appendChild(subBukanBox);
         frag.appendChild(cardBukanPpdm);
 
+        ppdmContainer.appendChild(frag);
+    }
+
+    const dcsContainer = document.getElementById('container-dcs');
+    if (dcsContainer) {
+        clearElement(dcsContainer);
+        const frag = document.createDocumentFragment();
         const cardDcs = document.createElement('div');
         cardDcs.className = 'bg-slate-50 p-5 rounded-2xl border border-slate-100 space-y-3';
         const hDcs = document.createElement('h5');
@@ -407,7 +416,13 @@ function setupFormUI() {
         cardDcs.appendChild(hDcs);
         cardDcs.appendChild(createVerticalRadioGroup('dcs_tahun_sebelum', DCS_OPTIONS));
         frag.appendChild(cardDcs);
+        dcsContainer.appendChild(frag);
+    }
 
+    const pensijilanContainer = document.getElementById('container-pensijilan');
+    if (pensijilanContainer) {
+        clearElement(pensijilanContainer);
+        const frag = document.createDocumentFragment();
         const cardPensijilan = document.createElement('div');
         cardPensijilan.className = 'bg-slate-50 p-5 rounded-2xl border border-slate-100 space-y-3';
         const hCert = document.createElement('h5');
@@ -418,8 +433,7 @@ function setupFormUI() {
         cardPensijilan.appendChild(hCert);
         cardPensijilan.appendChild(certContainer);
         frag.appendChild(cardPensijilan);
-
-        ppdmContainer.appendChild(frag);
+        pensijilanContainer.appendChild(frag);
     }
 
     const keistimewaanContainer = document.getElementById('container-keistimewaan');
@@ -698,7 +712,8 @@ window.calculateScore = function(isSilentInit = false) {
         answeredCount += 1;
     }
 
-    const skorPpdm = skorPenyertaanPpdm + skorPencapaianPpdm + skorBukanPpdm + skorDcs + skorPensijilanGuru;
+    const skorPpdm = skorPenyertaanPpdm + skorPencapaianPpdm + skorBukanPpdm;
+    const skorPensijilan = skorPensijilanGuru;
 
     const lamanChoice = getRadioValue('laman_rasmi_sekolah');
     let skorLaman = 0;
@@ -728,7 +743,7 @@ window.calculateScore = function(isSilentInit = false) {
 
     const skorKeistimewaan = skorLaman + skorInovasi + skorAnugerah;
 
-    const total = skorPenyelarasIct + skorAdminDelima + skorPpdm + skorKeistimewaan;
+    const total = skorPenyelarasIct + skorAdminDelima + skorPpdm + skorDcs + skorPensijilan + skorKeistimewaan;
     const percent = (total / COMPONENT_MAX_SCORES.total) * 100;
     
     const displayPercentEl = document.getElementById('displayPercent');
@@ -773,6 +788,8 @@ window.calculateScore = function(isSilentInit = false) {
         penyelaras_ict: skorPenyelarasIct,
         admin_delima: skorAdminDelima,
         ppdm: skorPpdm,
+        dcs: skorDcs,
+        pensijilan: skorPensijilan,
         keistimewaan: skorKeistimewaan
     };
 
@@ -821,6 +838,14 @@ async function triggerAutoSave(calcResult) {
             ppdm: {
                 skor: calcResult.dimensionScores.ppdm,
                 maksimum: COMPONENT_MAX_SCORES.ppdm
+            },
+            dcs: {
+                skor: calcResult.dimensionScores.dcs,
+                maksimum: COMPONENT_MAX_SCORES.dcs
+            },
+            pensijilan: {
+                skor: calcResult.dimensionScores.pensijilan,
+                maksimum: COMPONENT_MAX_SCORES.pensijilan
             },
             keistimewaan: {
                 skor: calcResult.dimensionScores.keistimewaan,
@@ -950,12 +975,12 @@ function buildReviewRows(answers) {
 
     const dcsOpt = DCS_OPTIONS.find((o) => o.value === answers.dcs_tahun_sebelum);
     rows.push({
-        title: 'PPDM — Pencapaian Tahun Sebelum Digital Competency Score (DCS)',
+        title: 'DCS — Pencapaian Tahun Sebelum Digital Competency Score (DCS)',
         status: dcsOpt ? dcsOpt.label : 'BELUM DIISI'
     });
 
     rows.push({
-        title: `PPDM — Pensijilan Guru Tahun Sebelum (${latestGuruCertStats.targetYear})`,
+        title: `Program Pensijilan — Pensijilan Guru Tahun Sebelum (${latestGuruCertStats.targetYear})`,
         status: latestGuruCertStats.blocked
             ? 'BILANGAN GURU = 0 (PERLU KEMASKINI)'
             : `Median ${latestGuruCertStats.medianPercent.toFixed(2)}% (${latestGuruCertStats.bilGuru} guru)`
@@ -1022,6 +1047,8 @@ function updateRadarChart(scores) {
         (scores.penyelaras_ict / COMPONENT_MAX_SCORES.penyelaras_ict) * 100,
         (scores.admin_delima / COMPONENT_MAX_SCORES.admin_delima) * 100,
         (scores.ppdm / COMPONENT_MAX_SCORES.ppdm) * 100,
+        (scores.dcs / COMPONENT_MAX_SCORES.dcs) * 100,
+        (scores.pensijilan / COMPONENT_MAX_SCORES.pensijilan) * 100,
         (scores.keistimewaan / COMPONENT_MAX_SCORES.keistimewaan) * 100
     ];
     
@@ -1030,7 +1057,7 @@ function updateRadarChart(scores) {
     radarChartInstance = new Chart(ctx, {
         type: 'radar',
         data: { 
-            labels: ['Penyelaras ICT', 'Admin DELIMa', 'PPDM', 'Keistimewaan Sekolah'], 
+            labels: ['Penyelaras ICT', 'Admin DELIMa', 'PPDM', 'DCS', 'Program Pensijilan', 'Keistimewaan Sekolah'], 
             datasets: [{ 
                 label: 'Pencapaian (%)', 
                 data: dataValues, 
