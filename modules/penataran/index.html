@@ -57,6 +57,7 @@
         .input-field:focus { outline: none; border-color: #3b82f6; box-shadow: 0 0 0 1px #3b82f6; }
         .input-field[readonly] { background-color: #f3f4f6; color: #6b7280; font-weight: 600; }
         .label-text { display: block; font-size: 0.75rem; font-weight: 700; color: #4b5563; text-transform: uppercase; margin-bottom: 0.5rem; letter-spacing: 0.05em; }
+        .wrap-safe { white-space: normal !important; word-wrap: break-word !important; overflow-wrap: break-word !important; word-break: break-word !important; line-height: 1.4 !important; }
 
         /* PDF TEMPLATE STYLES */
         #pdf-template {
@@ -172,24 +173,30 @@
                         
                         <div class="pt-6 border-t border-slate-100">
                             <h4 class="font-black text-slate-400 mb-4 text-xs uppercase tracking-widest"><i class="fas fa-users mr-2"></i>Maklumat Personel Berkaitan</h4>
-                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                <div class="bg-slate-50 p-5 rounded-2xl border border-slate-100">
-                                    <p class="font-bold mb-3 text-slate-700 text-xs uppercase tracking-wide border-b border-slate-200 pb-2">Pengarah / Pengetua / Guru Besar</p>
-                                    <input type="text" id="pgbNama" placeholder="Nama PGB" class="input-field mb-2" readonly>
-                                    <input type="text" id="pgbId" placeholder="ID DELIMa PGB" class="input-field mb-2" readonly>
-                                    <input type="text" id="pgbTel" placeholder="No Telefon" class="input-field" readonly>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div class="bg-slate-50 p-5 rounded-2xl border border-slate-100 min-w-0">
+                                    <p class="font-bold mb-3 text-slate-700 text-xs uppercase tracking-wide border-b border-slate-200 pb-2 wrap-safe">Pengarah / Pengetua / Guru Besar</p>
+                                    <textarea id="pgbNama" rows="2" placeholder="Nama PGB" class="input-field wrap-safe resize-none break-words whitespace-normal mb-2" readonly></textarea>
+                                    <textarea id="pgbId" rows="2" placeholder="ID DELIMa PGB" class="input-field wrap-safe resize-none break-words whitespace-normal mb-2" readonly></textarea>
+                                    <input type="text" id="pgbTel" placeholder="No Telefon" class="input-field wrap-safe" readonly>
                                 </div>
-                                <div class="bg-slate-50 p-5 rounded-2xl border border-slate-100">
-                                    <p class="font-bold mb-3 text-slate-700 text-xs uppercase tracking-wide border-b border-slate-200 pb-2">Guru Penyelaras ICT</p>
-                                    <input type="text" id="gpictNama" placeholder="Nama GPICT" class="input-field mb-2" readonly>
-                                    <input type="text" id="gpictId" placeholder="ID DELIMa GPICT" class="input-field mb-2" readonly>
-                                    <input type="text" id="gpictTel" placeholder="No Telefon" class="input-field" readonly>
+                                <div class="bg-slate-50 p-5 rounded-2xl border border-slate-100 min-w-0">
+                                    <p class="font-bold mb-3 text-slate-700 text-xs uppercase tracking-wide border-b border-slate-200 pb-2 wrap-safe">GPK Pentadbiran</p>
+                                    <textarea id="gpkNama" rows="2" placeholder="Nama GPK Pentadbiran" class="input-field wrap-safe resize-none break-words whitespace-normal mb-2" readonly></textarea>
+                                    <textarea id="gpkId" rows="2" placeholder="ID DELIMa GPK Pentadbiran" class="input-field wrap-safe resize-none break-words whitespace-normal mb-2" readonly></textarea>
+                                    <input type="text" id="gpkTel" placeholder="No Telefon" class="input-field wrap-safe" readonly>
                                 </div>
-                                <div class="bg-slate-50 p-5 rounded-2xl border border-slate-100">
-                                    <p class="font-bold mb-3 text-slate-700 text-xs uppercase tracking-wide border-b border-slate-200 pb-2">Admin DELIMa</p>
-                                    <input type="text" id="gpdelimaNama" placeholder="Nama Admin" class="input-field mb-2" readonly>
-                                    <input type="text" id="gpdelimaId" placeholder="ID DELIMa Admin" class="input-field mb-2" readonly>
-                                    <input type="text" id="gpdelimaTel" placeholder="No Telefon" class="input-field" readonly>
+                                <div class="bg-slate-50 p-5 rounded-2xl border border-slate-100 min-w-0">
+                                    <p class="font-bold mb-3 text-slate-700 text-xs uppercase tracking-wide border-b border-slate-200 pb-2 wrap-safe">Guru Penyelaras ICT</p>
+                                    <textarea id="gpictNama" rows="2" placeholder="Nama GPICT" class="input-field wrap-safe resize-none break-words whitespace-normal mb-2" readonly></textarea>
+                                    <textarea id="gpictId" rows="2" placeholder="ID DELIMa GPICT" class="input-field wrap-safe resize-none break-words whitespace-normal mb-2" readonly></textarea>
+                                    <input type="text" id="gpictTel" placeholder="No Telefon" class="input-field wrap-safe" readonly>
+                                </div>
+                                <div class="bg-slate-50 p-5 rounded-2xl border border-slate-100 min-w-0">
+                                    <p class="font-bold mb-3 text-slate-700 text-xs uppercase tracking-wide border-b border-slate-200 pb-2 wrap-safe">Admin DELIMa</p>
+                                    <textarea id="gpdelimaNama" rows="2" placeholder="Nama Admin" class="input-field wrap-safe resize-none break-words whitespace-normal mb-2" readonly></textarea>
+                                    <textarea id="gpdelimaId" rows="2" placeholder="ID DELIMa Admin" class="input-field wrap-safe resize-none break-words whitespace-normal mb-2" readonly></textarea>
+                                    <input type="text" id="gpdelimaTel" placeholder="No Telefon" class="input-field wrap-safe" readonly>
                                 </div>
                             </div>
                             <p class="text-[10px] text-slate-400 mt-4 font-bold uppercase tracking-wider text-center bg-white border border-slate-200 p-2 rounded-lg"><i class="fas fa-info-circle text-blue-400 mr-1"></i> Sila kemaskini Profil Sekolah di menu utama jika data di atas tidak tepat.</p>
@@ -385,7 +392,7 @@
     <script type="module" src="../../js/core/db.js"></script>
     <script type="module" src="../../js/services/school.service.js"></script>
     <script type="module" src="../../js/services/penataran.service.js"></script>
-    <script type="module" src="script.js"></script>
+    <script type="module" src="script.js?v=2026.2"></script>
 
     <!-- UI Interaction Helper -->
     <script>

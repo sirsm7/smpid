@@ -74,6 +74,21 @@ async function initPenataran() {
             document.getElementById('pgbNama').value = schoolData.nama_pgb || '';
             document.getElementById('pgbId').value = schoolData.emel_delima_pgb || '';
             document.getElementById('pgbTel').value = schoolData.no_telefon_pgb || '';
+            const gpkNamaEl = document.getElementById('gpkNama');
+            if (gpkNamaEl) {
+                gpkNamaEl.value = schoolData.nama_gpk || '';
+                gpkNamaEl.classList.add('wrap-safe');
+            }
+            const gpkIdEl = document.getElementById('gpkId');
+            if (gpkIdEl) {
+                gpkIdEl.value = schoolData.emel_delima_gpk || '';
+                gpkIdEl.classList.add('wrap-safe');
+            }
+            const gpkTelEl = document.getElementById('gpkTel');
+            if (gpkTelEl) {
+                gpkTelEl.value = schoolData.no_telefon_gpk || '';
+                gpkTelEl.classList.add('wrap-safe');
+            }
             document.getElementById('gpictNama').value = schoolData.nama_gpict || '';
             document.getElementById('gpictId').value = schoolData.emel_delima_gpict || '';
             document.getElementById('gpictTel').value = schoolData.no_telefon_gpict || '';
