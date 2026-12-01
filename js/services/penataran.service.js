@@ -58,16 +58,17 @@ async function resolveDbClient() {
     return client || getDatabaseClient();
 }
 
-function calculateMedian(values) {
-    if (!Array.isArray(values) || values.length === 0) {
-        return 0;
+function calculateCertScore(averagePercent, totalCertCount = 0) {
+    if (averagePercent >= 71) {
+        return 3;
     }
-    const sorted = [...values].sort((a, b) => a - b);
-    const mid = Math.floor(sorted.length / 2);
-    if (sorted.length % 2 === 0) {
-        return (sorted[mid - 1] + sorted[mid]) / 2;
+    if (averagePercent >= 31) {
+        return 2;
     }
-    return sorted[mid];
+    if (averagePercent > 0 || totalCertCount > 0) {
+        return 1;
+    }
+    return 0;
 }
 
 export function normalizePenataranRecord(record) {
@@ -147,17 +148,50 @@ export const PenataranService = {
         return normalizePenataranRecord(data);
     },
 
-    async getGuruCertStatsPreviousYear(kodSekolah, bilGuru, currentYear = new Date().getFullYear()) {
+    async getGuruCertAvailableYears(kodSekolah, currentYear = new Date().getFullYear()) {
+        const currYear = Number(currentYear) || new Date().getFullYear();
+        const evalYear = currYear - 1;
+        const yearSet = new Set([currYear, evalYear]);
+
+        const db = await resolveDbClient();
+        const normalizedKod = String(kodSekolah || '').trim().toUpperCase();
+        if (normalizedKod) {
+            const { data, error } = await db
+                .from('smpid_pencapaian')
+                .select('tahun')
+                .eq('kod_sekolah', normalizedKod)
+                .eq('kategori', 'GURU')
+                .eq('jenis_rekod', 'PENSIJILAN');
+
+            if (error) throw error;
+
+            (Array.isArray(data) ? data : []).forEach((row) => {
+                const parsedYear = parseInt(row.tahun, 10);
+                if (!Number.isNaN(parsedYear) && parsedYear >= 2000 && parsedYear <= currYear + 1) {
+                    yearSet.add(parsedYear);
+                }
+            });
+        }
+
+        return Array.from(yearSet).sort((a, b) => b - a);
+    },
+
+    async getGuruCertStatsByYear(kodSekolah, bilGuru, targetYear, currentYear = new Date().getFullYear()) {
         const totalGuru = Number(bilGuru) || 0;
-        const targetYear = Number(currentYear) - 1;
+        const currYear = Number(currentYear) || new Date().getFullYear();
+        const evaluationYear = currYear - 1;
+        const resolvedYear = Number(targetYear) || evaluationYear;
 
         if (totalGuru <= 0) {
             return {
                 blocked: true,
                 reason: 'BIL_GURU_ZERO',
-                targetYear,
+                targetYear: resolvedYear,
+                evaluationYear,
+                isEvaluationYear: resolvedYear === evaluationYear,
                 bilGuru: 0,
                 breakdown: [],
+                averagePercent: 0,
                 medianPercent: 0,
                 score: 0
             };
@@ -171,11 +205,12 @@ export const PenataranService = {
             .eq('kod_sekolah', normalizedKod)
             .eq('kategori', 'GURU')
             .eq('jenis_rekod', 'PENSIJILAN')
-            .eq('tahun', targetYear);
+            .eq('tahun', resolvedYear);
 
         if (error) throw error;
 
         const records = Array.isArray(data) ? data : [];
+        let totalCertCount = 0;
         const breakdown = TARGET_GURU_CERTIFICATES.map((certName) => {
             const count = records.filter((row) => {
                 const normalizedTitle = String(row.nama_pertandingan || '')
@@ -184,6 +219,7 @@ export const PenataranService = {
                     .replace(/\s+/g, ' ');
                 return normalizedTitle === certName;
             }).length;
+            totalCertCount += count;
             const percent = Number(((count / totalGuru) * 100).toFixed(2));
             return {
                 nama: certName,
@@ -192,25 +228,30 @@ export const PenataranService = {
             };
         });
 
-        const rawMedian = calculateMedian(breakdown.map((item) => item.peratus));
-        const medianPercent = Number(rawMedian.toFixed(2));
-
-        let score = 1;
-        if (medianPercent > 70) {
-            score = 3;
-        } else if (medianPercent >= 31) {
-            score = 2;
-        }
+        const totalPercentSum = breakdown.reduce((sum, item) => sum + item.peratus, 0);
+        const rawAverage = TARGET_GURU_CERTIFICATES.length > 0
+            ? totalPercentSum / TARGET_GURU_CERTIFICATES.length
+            : 0;
+        const averagePercent = Number(rawAverage.toFixed(2));
+        const score = calculateCertScore(averagePercent, totalCertCount);
 
         return {
             blocked: false,
             reason: null,
-            targetYear,
+            targetYear: resolvedYear,
+            evaluationYear,
+            isEvaluationYear: resolvedYear === evaluationYear,
             bilGuru: totalGuru,
             breakdown,
-            medianPercent,
+            averagePercent,
+            medianPercent: averagePercent,
             score
         };
+    },
+
+    async getGuruCertStatsPreviousYear(kodSekolah, bilGuru, currentYear = new Date().getFullYear()) {
+        const currYear = Number(currentYear) || new Date().getFullYear();
+        return this.getGuruCertStatsByYear(kodSekolah, bilGuru, currYear - 1, currYear);
     },
 
     async getAll() {

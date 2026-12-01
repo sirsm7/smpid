@@ -5,21 +5,29 @@
  * KEMASKINI: Logik Daerah Dinamik disuntik pada Initialization.
  */
 
-import { PenataranService, PENATARAN_SCHEMA_VERSION } from '../../js/services/penataran.service.js?v=2026.5';
+import { PenataranService, PENATARAN_SCHEMA_VERSION } from '../../js/services/penataran.service.js?v=2026.6';
 import { SchoolService } from '../../js/services/school.service.js';
 import { APP_CONFIG } from '../../js/config/app.config.js';
 
 let radarChartInstance = null;
 let autoSaveTimeout = null;
 let guruCertDebounceTimeout = null;
+let selectedGuruCertViewYear = new Date().getFullYear() - 1;
+let availableGuruCertYears = [new Date().getFullYear(), new Date().getFullYear() - 1];
 let latestGuruCertStats = {
     blocked: true,
     reason: 'BIL_GURU_ZERO',
     targetYear: new Date().getFullYear() - 1,
+    evaluationYear: new Date().getFullYear() - 1,
+    isEvaluationYear: true,
     bilGuru: 0,
     breakdown: [],
+    averagePercent: 0,
     medianPercent: 0,
     score: 0
+};
+let viewedGuruCertStats = {
+    ...latestGuruCertStats
 };
 
 const PENYELARAS_ICT_ITEMS = [
@@ -431,7 +439,7 @@ function setupFormUI() {
         cardPensijilan.className = 'bg-slate-50 p-5 rounded-2xl border border-slate-100 space-y-3';
         const hCert = document.createElement('h5');
         hCert.className = 'text-sm font-black text-slate-800';
-        hCert.textContent = 'Pensijilan Guru (Rekod Tahun Sebelum)';
+        hCert.textContent = 'Pensijilan Guru (Semakan Kemajuan & Penilaian Tahun Sebelum)';
         const certContainer = document.createElement('div');
         certContainer.id = 'pensijilanGuruSummaryBox';
         cardPensijilan.appendChild(hCert);
@@ -489,30 +497,162 @@ function toggleBukanPpdmFields(show) {
 async function refreshGuruCertifications(kodSekolah, notifyUserOnZero = false) {
     const bilGuru = getIntInputValue('bilGuru') || 0;
     const currentYear = new Date().getFullYear();
+    const evaluationYear = currentYear - 1;
+
     try {
-        latestGuruCertStats = await PenataranService.getGuruCertStatsPreviousYear(
-            kodSekolah,
-            bilGuru,
-            currentYear
-        );
+        const [yearsList, evalStats] = await Promise.all([
+            PenataranService.getGuruCertAvailableYears(kodSekolah, currentYear),
+            PenataranService.getGuruCertStatsPreviousYear(kodSekolah, bilGuru, currentYear)
+        ]);
+        availableGuruCertYears = Array.isArray(yearsList) && yearsList.length > 0
+            ? yearsList
+            : [currentYear, evaluationYear];
+        latestGuruCertStats = evalStats;
     } catch {
+        availableGuruCertYears = [currentYear, evaluationYear];
         latestGuruCertStats = {
             blocked: bilGuru <= 0,
             reason: bilGuru <= 0 ? 'BIL_GURU_ZERO' : 'FETCH_ERROR',
-            targetYear: currentYear - 1,
+            targetYear: evaluationYear,
+            evaluationYear,
+            isEvaluationYear: true,
             bilGuru,
             breakdown: [],
+            averagePercent: 0,
             medianPercent: 0,
             score: 0
         };
     }
-    renderGuruCertSummaryUI(latestGuruCertStats, notifyUserOnZero);
+
+    if (!availableGuruCertYears.includes(selectedGuruCertViewYear)) {
+        selectedGuruCertViewYear = evaluationYear;
+    }
+
+    if (selectedGuruCertViewYear === evaluationYear) {
+        viewedGuruCertStats = latestGuruCertStats;
+    } else {
+        try {
+            viewedGuruCertStats = await PenataranService.getGuruCertStatsByYear(
+                kodSekolah,
+                bilGuru,
+                selectedGuruCertViewYear,
+                currentYear
+            );
+        } catch {
+            viewedGuruCertStats = {
+                ...latestGuruCertStats,
+                targetYear: selectedGuruCertViewYear,
+                isEvaluationYear: false
+            };
+        }
+    }
+
+    renderGuruCertSummaryUI(viewedGuruCertStats, notifyUserOnZero);
+}
+
+async function handleGuruCertYearChange(newYear) {
+    const parsedYear = parseInt(newYear, 10);
+    if (Number.isNaN(parsedYear)) return;
+
+    selectedGuruCertViewYear = parsedYear;
+    const currentYear = new Date().getFullYear();
+    const evaluationYear = currentYear - 1;
+    const bilGuru = getIntInputValue('bilGuru') || 0;
+    const kodSekolahEl = document.getElementById('kodSekolah');
+    const kodSekolah = kodSekolahEl && kodSekolahEl.value
+        ? kodSekolahEl.value
+        : (localStorage.getItem(APP_CONFIG.SESSION.USER_KOD) || '');
+
+    if (selectedGuruCertViewYear === evaluationYear) {
+        viewedGuruCertStats = latestGuruCertStats;
+        renderGuruCertSummaryUI(viewedGuruCertStats, false);
+        return;
+    }
+
+    try {
+        viewedGuruCertStats = await PenataranService.getGuruCertStatsByYear(
+            kodSekolah,
+            bilGuru,
+            selectedGuruCertViewYear,
+            currentYear
+        );
+    } catch {
+        viewedGuruCertStats = {
+            blocked: bilGuru <= 0,
+            reason: bilGuru <= 0 ? 'BIL_GURU_ZERO' : 'FETCH_ERROR',
+            targetYear: selectedGuruCertViewYear,
+            evaluationYear,
+            isEvaluationYear: false,
+            bilGuru,
+            breakdown: [],
+            averagePercent: 0,
+            medianPercent: 0,
+            score: 0
+        };
+    }
+
+    renderGuruCertSummaryUI(viewedGuruCertStats, false);
 }
 
 function renderGuruCertSummaryUI(stats, notifyUserOnZero) {
     const container = document.getElementById('pensijilanGuruSummaryBox');
     if (!container) return;
     clearElement(container);
+
+    const currentYear = new Date().getFullYear();
+    const evaluationYear = stats.evaluationYear || (currentYear - 1);
+    const activeViewYear = stats.targetYear || selectedGuruCertViewYear || evaluationYear;
+    const isEvalYear = activeViewYear === evaluationYear;
+
+    const filterBar = document.createElement('div');
+    filterBar.className = 'flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3.5 rounded-xl border border-slate-200 mb-3';
+
+    const filterLabelGroup = document.createElement('div');
+    filterLabelGroup.className = 'space-y-1';
+
+    const filterLabel = document.createElement('label');
+    filterLabel.setAttribute('for', 'pensijilanGuruYearSelect');
+    filterLabel.className = 'block text-xs font-black text-slate-700';
+    filterLabel.textContent = 'Pilih Tahun Semakan Kemajuan Pensijilan';
+
+    const modeBadge = document.createElement('span');
+    modeBadge.className = isEvalYear
+        ? 'inline-block px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-200'
+        : 'inline-block px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-amber-100 text-amber-800 border border-amber-200';
+    modeBadge.textContent = isEvalYear
+        ? `Tahun Penilaian Rasmi (${evaluationYear})`
+        : `Paparan Semakan Sahaja — Markah Kekal Tahun ${evaluationYear}`;
+
+    filterLabelGroup.appendChild(filterLabel);
+    filterLabelGroup.appendChild(modeBadge);
+
+    const yearSelect = document.createElement('select');
+    yearSelect.id = 'pensijilanGuruYearSelect';
+    yearSelect.className = 'min-h-[44px] px-3.5 py-2 rounded-xl border-2 border-slate-200 bg-slate-50 text-xs font-black text-slate-800 focus:border-emerald-600 outline-none cursor-pointer shrink-0';
+
+    const yearsToRender = availableGuruCertYears.includes(activeViewYear)
+        ? availableGuruCertYears
+        : [activeViewYear, ...availableGuruCertYears].sort((a, b) => b - a);
+
+    yearsToRender.forEach((yr) => {
+        const opt = document.createElement('option');
+        opt.value = String(yr);
+        opt.textContent = yr === evaluationYear
+            ? `Tahun ${yr} (Tahun Penilaian)`
+            : `Tahun ${yr}`;
+        if (yr === activeViewYear) {
+            opt.selected = true;
+        }
+        yearSelect.appendChild(opt);
+    });
+
+    yearSelect.addEventListener('change', (e) => {
+        handleGuruCertYearChange(e.target.value);
+    });
+
+    filterBar.appendChild(filterLabelGroup);
+    filterBar.appendChild(yearSelect);
+    container.appendChild(filterBar);
 
     if (stats.blocked) {
         const alertBox = document.createElement('div');
@@ -547,9 +687,14 @@ function renderGuruCertSummaryUI(stats, notifyUserOnZero) {
         return;
     }
 
+    const avgPercent = Number(stats.averagePercent ?? stats.medianPercent ?? 0);
+    const evalAvgPercent = Number(latestGuruCertStats.averagePercent ?? latestGuruCertStats.medianPercent ?? 0);
+
     const metaP = document.createElement('p');
-    metaP.className = 'text-xs text-slate-600 font-medium';
-    metaP.textContent = `Kiraan automatik berdasarkan rekod pensijilan GURU tahun ${stats.targetYear} dibahagikan dengan ${stats.bilGuru} orang guru. Median peratus semasa: ${stats.medianPercent.toFixed(2)}%.`;
+    metaP.className = 'text-xs text-slate-600 font-medium leading-relaxed';
+    metaP.textContent = isEvalYear
+        ? `Kiraan automatik rekod pensijilan GURU tahun ${activeViewYear} (Tahun Penilaian Rasmi) bagi ${stats.bilGuru} orang guru. Peratus purata 17 pensijilan: ${avgPercent.toFixed(2)}% (Skor Penilaian: ${stats.score} / 3).`
+        : `Paparan kemajuan rekod pensijilan GURU tahun ${activeViewYear} bagi ${stats.bilGuru} orang guru. Peratus purata 17 pensijilan tahun ${activeViewYear}: ${avgPercent.toFixed(2)}% (Simulasi: ${stats.score} / 3). Markah penilaian rasmi kekal dikira daripada tahun ${evaluationYear}: ${evalAvgPercent.toFixed(2)}% (${latestGuruCertStats.score} / 3).`;
     container.appendChild(metaP);
 
     const tableWrap = document.createElement('div');
@@ -592,6 +737,29 @@ function renderGuruCertSummaryUI(stats, notifyUserOnZero) {
         tbody.appendChild(tr);
     });
     table.appendChild(tbody);
+
+    const tfoot = document.createElement('tfoot');
+    tfoot.className = 'bg-emerald-50 border-t-2 border-emerald-200 font-black text-emerald-900';
+    const footTr = document.createElement('tr');
+
+    const tdFootLabel = document.createElement('td');
+    tdFootLabel.className = 'px-4 py-2.5';
+    tdFootLabel.textContent = 'Peratus Purata Keseluruhan (17 Pensijilan)';
+
+    const tdFootSpacer = document.createElement('td');
+    tdFootSpacer.className = 'px-4 py-2.5 text-center text-slate-500';
+    tdFootSpacer.textContent = '-';
+
+    const tdFootAvg = document.createElement('td');
+    tdFootAvg.className = 'px-4 py-2.5 text-center text-emerald-700';
+    tdFootAvg.textContent = `${avgPercent.toFixed(2)}%`;
+
+    footTr.appendChild(tdFootLabel);
+    footTr.appendChild(tdFootSpacer);
+    footTr.appendChild(tdFootAvg);
+    tfoot.appendChild(footTr);
+    table.appendChild(tfoot);
+
     tableWrap.appendChild(table);
     container.appendChild(tableWrap);
 }
@@ -983,11 +1151,12 @@ function buildReviewRows(answers) {
         status: dcsOpt ? dcsOpt.label : 'BELUM DIISI'
     });
 
+    const evalAvgScoreText = Number(latestGuruCertStats.averagePercent ?? latestGuruCertStats.medianPercent ?? 0);
     rows.push({
         title: `Program Pensijilan — Pensijilan Guru Tahun Sebelum (${latestGuruCertStats.targetYear})`,
         status: latestGuruCertStats.blocked
             ? 'BILANGAN GURU = 0 (PERLU KEMASKINI)'
-            : `Median ${latestGuruCertStats.medianPercent.toFixed(2)}% (${latestGuruCertStats.bilGuru} guru)`
+            : `Purata ${evalAvgScoreText.toFixed(2)}% (${latestGuruCertStats.bilGuru} guru | Skor ${latestGuruCertStats.score}/3)`
     });
 
     const lamanOpt = LAMAN_RASMI_OPTIONS.find((o) => o.value === answers.laman_rasmi_sekolah);
