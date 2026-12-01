@@ -5,33 +5,99 @@
  * KEMASKINI: Logik Daerah Dinamik disuntik pada Initialization.
  */
 
-import { PenataranService } from '../../js/services/penataran.service.js';
+import { PenataranService, PENATARAN_SCHEMA_VERSION } from '../../js/services/penataran.service.js';
 import { SchoolService } from '../../js/services/school.service.js';
 import { APP_CONFIG } from '../../js/config/app.config.js';
 
-// KONFIGURASI ASAS
 let radarChartInstance = null;
 let autoSaveTimeout = null;
-
-// DEFINISI RUBRIK
-const rubricTitles = { 
-    d1_1:"1.1 Fail/e-fail DELIMa, ICT & Pendigitalan", d1_2:"1.2 Perancangan Strategik Pendigitalan", d1_3:"1.3 Mesyuarat / Minit Mesyuarat", d1_4:"1.4 Jawatankuasa DELIMa/ICT", d1_5:"1.5 Jadual Penggunaan Makmal/Peralatan", d1_6:"1.6 Program dalam Takwim Sekolah", d1_7:"1.7 Laporan Aktiviti Pendigitalan", d1_8:"1.8 Pengurusan Fasiliti Digital", 
-    d2_1:"2.1 Peratus Pengaktifan Guru", d2_2:"2.2 Peratus Pengaktifan Murid", d2_3:"2.3 Peratus Pengaktifan Keseluruhan", 
-    d3_1:"3.1 Promosi (Bunting/Brosur/Digital)", d3_2:"3.2 Pelancaran Minggu / Bulan Digital", d3_3:"3.3 Aktiviti / Kursus Dalaman Guru (LADAP)", d3_4:"3.4 Aktiviti / Kursus Dalaman Murid", d3_5:"3.5 Papan Maklumat / Sudut Digital", d3_6:"3.6 Membudayakan Ujian Kompetensi (DCS)", 
-    d4_1:"4.1 DELIMa dalam Pengurusan Pentadbiran", d4_2:"4.2 DELIMa dalam Pengurusan Kurikulum", d4_3:"4.3 DELIMa dalam Pengurusan Kokurikulum", d4_4:"4.4 DELIMa dalam Pengurusan HEM", 
-    d5_1:"5.1 Sijil Pendidik Google (GCE)", d5_2:"5.2 Sijil Microsoft Innovative Educator (MIE)", d5_3:"5.3 Sijil Apple Teacher", d5_4:"5.4 Sijil Profesional Digital Lain-lain", 
-    d6_1:"6.1 Kolaboratif / Jaringan / Jalinan Luar", d6_2:"6.2 Pembinaan Portal Sekolah / Google Sites", d6_3:"6.3 Inovasi Digital Pendidikan", d6_4:"6.4 Pencapaian dan Anugerah Peringkat Tinggi", d6_5:"6.5 Penghasilan Bahan Digital PdP" 
+let guruCertDebounceTimeout = null;
+let latestGuruCertStats = {
+    blocked: true,
+    reason: 'BIL_GURU_ZERO',
+    targetYear: new Date().getFullYear() - 1,
+    bilGuru: 0,
+    breakdown: [],
+    medianPercent: 0,
+    score: 0
 };
 
-// DATA UNTUK POPUP INFO
-const rubricData = { 
-    d1_1:{title:"1.1 Fail DELIMa",4:"Fail sangat lengkap dan kemas kini",3:"Fail lengkap tapi kurang kemas kini",2:"Fail separa lengkap",1:"Ada fail tapi tidak terurus"},
-    d1_2:{title:"1.2 Perancangan Strategik",4:"Terdapat Pelan Strategik, Taktikal & Operasi lengkap",3:"Ada perancangan tapi kurang terperinci",2:"Hanya ada pelan asas",1:"Tiada perancangan jelas"}
-};
+const PENYELARAS_ICT_ITEMS = [
+    { key: 'ict_jawatankuasa', label: 'Jawatankuasa' },
+    { key: 'ict_mesyuarat', label: 'Mesyuarat Jawatankuasa' },
+    { key: 'ict_carta', label: 'Carta Organisasi' },
+    { key: 'ict_perancangan', label: 'Perancangan Tahunan' },
+    { key: 'ict_myportfolio', label: 'MyPortfolio' }
+];
 
-// INISIALISASI
+const ADMIN_DELIMA_ITEMS = [
+    { key: 'delima_jawatankuasa', label: 'Jawatankuasa' },
+    { key: 'delima_mesyuarat', label: 'Mesyuarat Jawatankuasa' },
+    { key: 'delima_carta', label: 'Carta Organisasi' },
+    { key: 'delima_perancangan', label: 'Perancangan Tahunan' },
+    { key: 'delima_myportfolio', label: 'MyPortfolio' }
+];
+
+const DCS_OPTIONS = [
+    { value: 'BEGINNER_NOVICE', label: 'Beginner Novice', score: 1 },
+    { value: 'INTERMEDIATE_ADVANCED', label: 'Intermediate Advanced', score: 2 },
+    { value: 'INNOVATOR', label: 'Innovator', score: 3 }
+];
+
+const LAMAN_RASMI_OPTIONS = [
+    { value: 'TIADA', label: 'TIADA', score: 0 },
+    { value: 'ADA', label: 'ADA', score: 1 },
+    { value: 'ADA_DELIMA', label: 'ADA dan dimasukkan pautan ke bahagian Ruang Sekolah di Portal DELIMa 3.0', score: 2 },
+    { value: 'ADA_DELIMA_INTERAKTIF', label: 'ADA, dimasukkan pautan ke bahagian Ruang Sekolah di Portal DELIMa 3.0, interaktif dan digunakan oleh warga sekolah secara konsisten', score: 3 }
+];
+
+const INOVASI_DIGITAL_OPTIONS = [
+    { value: 'TIADA', label: 'TIADA', score: 0 },
+    { value: 'NEGERI', label: 'Peringkat Negeri', score: 1 },
+    { value: 'KEBANGSAAN', label: 'Peringkat Kebangsaan', score: 2 },
+    { value: 'ANTARABANGSA', label: 'Peringkat Antarabangsa', score: 3 }
+];
+
+const COMPONENT_MAX_SCORES = Object.freeze({
+    penyelaras_ict: 15,
+    admin_delima: 15,
+    ppdm: 15,
+    keistimewaan: 9,
+    total: 54
+});
+
+function clearElement(el) {
+    if (!el) return;
+    while (el.firstChild) {
+        el.removeChild(el.firstChild);
+    }
+}
+
+function setTextById(id, value) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = String(value ?? '');
+}
+
+function getRadioValue(name) {
+    const checked = document.querySelector(`input[name="${name}"]:checked`);
+    return checked ? checked.value : '';
+}
+
+function setRadioValue(name, val) {
+    if (val === undefined || val === null || val === '') return;
+    const target = document.querySelector(`input[name="${name}"][value="${String(val)}"]`);
+    if (target) target.checked = true;
+}
+
+function getIntInputValue(id) {
+    const el = document.getElementById(id);
+    if (!el || el.value === '') return null;
+    const parsed = parseInt(el.value, 10);
+    return Number.isNaN(parsed) || parsed < 0 ? 0 : parsed;
+}
+
 document.addEventListener('DOMContentLoaded', () => {
-    setupRubricUI();
+    setupFormUI();
     initPenataran();
 });
 
@@ -100,19 +166,22 @@ async function initPenataran() {
             if (pdfNamaPGB) pdfNamaPGB.innerText = schoolData.nama_pgb || "Pengetua / Guru Besar";
         }
 
-        // Event listener: Trigger Auto-Save apabila bil_guru / bil_murid dikemaskini
-        document.getElementById('bilGuru').addEventListener('input', () => calculateScore());
+        document.getElementById('bilGuru').addEventListener('input', () => {
+            clearTimeout(guruCertDebounceTimeout);
+            guruCertDebounceTimeout = setTimeout(async () => {
+                await refreshGuruCertifications(kodSekolah, true);
+                calculateScore();
+            }, 400);
+        });
         document.getElementById('bilMurid').addEventListener('input', () => calculateScore());
 
-        // 2. Semak Jika Pernah Mempunyai Laporan/Deraf Terkini
         const existingReport = await PenataranService.getBySchool(kodSekolah);
         if (existingReport) {
             const sb = document.getElementById('statusBar');
             const slu = document.getElementById('statusLastUpdate');
             if (sb) sb.classList.remove('hidden');
-            if (slu) slu.innerText = new Date(existingReport.updated_at).toLocaleString('ms-MY');
+            if (slu) slu.textContent = new Date(existingReport.updated_at).toLocaleString('ms-MY');
 
-            // Timpa input dengan data bil_guru dan bil_murid dari jadual penataran yang sah
             if (existingReport.bil_guru !== null && existingReport.bil_guru !== undefined) {
                 document.getElementById('bilGuru').value = existingReport.bil_guru;
             }
@@ -120,104 +189,552 @@ async function initPenataran() {
                 document.getElementById('bilMurid').value = existingReport.bil_murid;
             }
 
-            // Set semula radio buttons berdasarkan data JSON sedia ada
             const dimData = existingReport.skor_dimensi;
-            if (dimData && dimData.details) {
-                for (const [key, value] of Object.entries(dimData.details)) {
-                    const radio = document.querySelector(`input[name="${key}"][value="${value}"]`);
-                    if (radio) radio.checked = true;
-                }
+            if (dimData && dimData.versi === PENATARAN_SCHEMA_VERSION && dimData.jawapan) {
+                hydrateSavedAnswers(dimData.jawapan);
             }
-            // Kemaskini Visual Semasa
-            calculateScore(true); // silent calculate without triggering save
         }
+
+        await refreshGuruCertifications(kodSekolah, false);
+        calculateScore(true);
     } catch (e) {
-        console.error("[Penataran] Init error:", e);
         Swal.fire('Amaran Sistem', 'Tidak dapat menarik profil penuh. Anda boleh teruskan pengisian.', 'warning');
     } finally {
         toggleLoadingLocal(false);
     }
 }
 
-// BINA UI RADIO BUTTON 1-4 SECARA DINAMIK
-function setupRubricUI() {
-    const dimensions = {
-        'container-d1': ['d1_1','d1_2','d1_3','d1_4','d1_5','d1_6','d1_7','d1_8'],
-        'container-d2': ['d2_1','d2_2','d2_3'],
-        'container-d3': ['d3_1','d3_2','d3_3','d3_4','d3_5','d3_6'],
-        'container-d4': ['d4_1','d4_2','d4_3','d4_4'],
-        'container-d5': ['d5_1','d5_2','d5_3','d5_4'],
-        'container-d6': ['d6_1','d6_2','d6_3','d6_4','d6_5']
-    };
+function createBinaryOptionCard(item) {
+    const card = document.createElement('div');
+    card.className = 'bg-slate-50 p-4 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border border-slate-100 hover:bg-slate-100/80 transition';
 
-    for (const [containerId, items] of Object.entries(dimensions)) {
-        const container = document.getElementById(containerId);
-        if (!container) continue;
+    const title = document.createElement('span');
+    title.className = 'text-sm font-bold text-slate-700 leading-snug';
+    title.textContent = item.label;
 
-        items.forEach(name => {
-            const title = rubricTitles[name] || name;
-            container.innerHTML += `
-            <div class="bg-slate-50 p-4 rounded-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border border-slate-100 hover:bg-slate-100 transition hover:border-slate-200">
-                <label class="flex items-center text-sm font-bold text-slate-700 leading-snug">
-                    ${title} 
-                    <i class="fas fa-info-circle info-icon ml-2 text-slate-400 hover:text-blue-500" onclick="showRubricInfo('${name}')"></i>
-                </label>
-                <div class="flex space-x-2 shrink-0">
-                    ${[1, 2, 3, 4].map(val => `
-                        <label class="cursor-pointer group">
-                            <input type="radio" name="${name}" value="${val}" class="hidden peer" onchange="calculateScore()">
-                            <div class="score-btn-content w-10 h-10 md:w-12 md:h-12 flex items-center justify-center rounded-xl border-2 border-slate-200 bg-white text-slate-400 font-bold text-sm md:text-base 
-                                ${val === 1 ? 'hover:border-red-400 group-hover:text-red-500 peer-checked:bg-red-500 peer-checked:border-red-500' : ''}
-                                ${val === 2 ? 'hover:border-amber-400 group-hover:text-amber-500 peer-checked:bg-amber-500 peer-checked:border-amber-500' : ''}
-                                ${val === 3 ? 'hover:border-blue-400 group-hover:text-blue-500 peer-checked:bg-blue-500 peer-checked:border-blue-500' : ''}
-                                ${val === 4 ? 'hover:border-emerald-400 group-hover:text-emerald-500 peer-checked:bg-emerald-500 peer-checked:border-emerald-500' : ''}
-                                peer-checked:text-white shadow-sm transition-all">
-                                ${val}
-                            </div>
-                        </label>
-                    `).join('')}
-                </div>
-            </div>`;
+    const btnGroup = document.createElement('div');
+    btnGroup.className = 'flex items-center gap-2 shrink-0 w-full sm:w-auto';
+
+    ['ADA', 'TIADA'].forEach((choice) => {
+        const label = document.createElement('label');
+        label.className = 'cursor-pointer flex-1 sm:flex-initial';
+
+        const input = document.createElement('input');
+        input.type = 'radio';
+        input.name = item.key;
+        input.value = choice;
+        input.className = 'hidden peer';
+        input.addEventListener('change', () => calculateScore());
+
+        const pill = document.createElement('div');
+        const activeStyle = choice === 'ADA'
+            ? 'peer-checked:bg-emerald-600 peer-checked:border-emerald-600 hover:border-emerald-400'
+            : 'peer-checked:bg-slate-700 peer-checked:border-slate-700 hover:border-slate-400';
+        pill.className = `score-btn-content min-h-[44px] px-5 py-2.5 flex items-center justify-center rounded-xl border-2 border-slate-200 bg-white text-slate-500 font-black text-xs tracking-wider peer-checked:text-white shadow-sm transition-all ${activeStyle}`;
+        pill.textContent = choice;
+
+        label.appendChild(input);
+        label.appendChild(pill);
+        btnGroup.appendChild(label);
+    });
+
+    card.appendChild(title);
+    card.appendChild(btnGroup);
+    return card;
+}
+
+function createNumberField(id, labelText, placeholderText = '0') {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'min-w-0';
+
+    const label = document.createElement('label');
+    label.setAttribute('for', id);
+    label.className = 'block text-xs font-bold text-slate-600 mb-1.5 leading-snug';
+    label.textContent = labelText;
+
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.id = id;
+    input.min = '0';
+    input.step = '1';
+    input.placeholder = placeholderText;
+    input.className = 'input-field min-h-[44px] bg-white font-bold text-slate-800';
+    input.addEventListener('input', () => calculateScore());
+
+    wrapper.appendChild(label);
+    wrapper.appendChild(input);
+    return wrapper;
+}
+
+function createVerticalRadioGroup(name, options) {
+    const list = document.createElement('div');
+    list.className = 'grid gap-2.5';
+
+    options.forEach((opt) => {
+        const label = document.createElement('label');
+        label.className = 'cursor-pointer block';
+
+        const input = document.createElement('input');
+        input.type = 'radio';
+        input.name = name;
+        input.value = opt.value;
+        input.className = 'hidden peer';
+        input.addEventListener('change', () => calculateScore());
+
+        const box = document.createElement('div');
+        box.className = 'min-h-[44px] p-3.5 rounded-xl border-2 border-slate-200 bg-white text-slate-700 text-xs font-bold leading-relaxed flex items-center gap-3 hover:border-blue-300 peer-checked:border-blue-600 peer-checked:bg-blue-50 peer-checked:text-blue-900 transition-all shadow-sm';
+
+        const dot = document.createElement('span');
+        dot.className = 'w-4 h-4 rounded-full border-2 border-slate-300 flex-shrink-0 bg-white';
+
+        const textSpan = document.createElement('span');
+        textSpan.className = 'wrap-safe';
+        textSpan.textContent = opt.label;
+
+        box.appendChild(dot);
+        box.appendChild(textSpan);
+        label.appendChild(input);
+        label.appendChild(box);
+        list.appendChild(label);
+    });
+
+    return list;
+}
+
+function setupFormUI() {
+    const ictContainer = document.getElementById('container-penyelaras-ict');
+    if (ictContainer) {
+        clearElement(ictContainer);
+        const frag = document.createDocumentFragment();
+        PENYELARAS_ICT_ITEMS.forEach((item) => frag.appendChild(createBinaryOptionCard(item)));
+        ictContainer.appendChild(frag);
+    }
+
+    const delimaContainer = document.getElementById('container-admin-delima');
+    if (delimaContainer) {
+        clearElement(delimaContainer);
+        const frag = document.createDocumentFragment();
+        ADMIN_DELIMA_ITEMS.forEach((item) => frag.appendChild(createBinaryOptionCard(item)));
+        delimaContainer.appendChild(frag);
+    }
+
+    const ppdmContainer = document.getElementById('container-ppdm');
+    if (ppdmContainer) {
+        clearElement(ppdmContainer);
+        const frag = document.createDocumentFragment();
+
+        const cardPenyertaan = document.createElement('div');
+        cardPenyertaan.className = 'bg-slate-50 p-5 rounded-2xl border border-slate-100 space-y-3';
+        const hPenyertaan = document.createElement('h5');
+        hPenyertaan.className = 'text-sm font-black text-slate-800';
+        hPenyertaan.textContent = 'Penyertaan PPDM Tahun Sebelum (Bilangan Penyertaan Keseluruhan)';
+        cardPenyertaan.appendChild(hPenyertaan);
+        cardPenyertaan.appendChild(createNumberField('ppdm_bil_penyertaan', 'Masukkan jumlah bilangan penyertaan keseluruhan tahun sebelum', '0'));
+        frag.appendChild(cardPenyertaan);
+
+        const cardPencapaian = document.createElement('div');
+        cardPencapaian.className = 'bg-slate-50 p-5 rounded-2xl border border-slate-100 space-y-3';
+        const hPencapaian = document.createElement('h5');
+        hPencapaian.className = 'text-sm font-black text-slate-800';
+        hPencapaian.textContent = 'Pencapaian PPDM Tahun Sebelum';
+        const gridPencapaian = document.createElement('div');
+        gridPencapaian.className = 'grid grid-cols-1 sm:grid-cols-3 gap-3';
+        gridPencapaian.appendChild(createNumberField('ppdm_pencapaian_negeri', 'Bilangan Peringkat Negeri', '0'));
+        gridPencapaian.appendChild(createNumberField('ppdm_pencapaian_kebangsaan', 'Bilangan Peringkat Kebangsaan', '0'));
+        gridPencapaian.appendChild(createNumberField('ppdm_pencapaian_antarabangsa', 'Bilangan Peringkat Antarabangsa', '0'));
+        cardPencapaian.appendChild(hPencapaian);
+        cardPencapaian.appendChild(gridPencapaian);
+        frag.appendChild(cardPencapaian);
+
+        const cardBukanPpdm = document.createElement('div');
+        cardBukanPpdm.className = 'bg-slate-50 p-5 rounded-2xl border border-slate-100 space-y-4';
+
+        const topBukanRow = document.createElement('div');
+        topBukanRow.className = 'flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4';
+        const hBukan = document.createElement('h5');
+        hBukan.className = 'text-sm font-black text-slate-800';
+        hBukan.textContent = 'Penyertaan BUKAN PPDM Tahun Sebelum';
+
+        const btnGroupBukan = document.createElement('div');
+        btnGroupBukan.className = 'flex items-center gap-2 shrink-0 w-full sm:w-auto';
+        ['ADA', 'TIADA'].forEach((choice) => {
+            const lbl = document.createElement('label');
+            lbl.className = 'cursor-pointer flex-1 sm:flex-initial';
+            const inp = document.createElement('input');
+            inp.type = 'radio';
+            inp.name = 'bukan_ppdm_status';
+            inp.value = choice;
+            inp.className = 'hidden peer';
+            inp.addEventListener('change', () => {
+                toggleBukanPpdmFields(choice === 'ADA');
+                calculateScore();
+            });
+            const pill = document.createElement('div');
+            const activeStyle = choice === 'ADA'
+                ? 'peer-checked:bg-emerald-600 peer-checked:border-emerald-600 hover:border-emerald-400'
+                : 'peer-checked:bg-slate-700 peer-checked:border-slate-700 hover:border-slate-400';
+            pill.className = `score-btn-content min-h-[44px] px-5 py-2.5 flex items-center justify-center rounded-xl border-2 border-slate-200 bg-white text-slate-500 font-black text-xs tracking-wider peer-checked:text-white shadow-sm transition-all ${activeStyle}`;
+            pill.textContent = choice;
+            lbl.appendChild(inp);
+            lbl.appendChild(pill);
+            btnGroupBukan.appendChild(lbl);
+        });
+        topBukanRow.appendChild(hBukan);
+        topBukanRow.appendChild(btnGroupBukan);
+        cardBukanPpdm.appendChild(topBukanRow);
+
+        const subBukanBox = document.createElement('div');
+        subBukanBox.id = 'bukanPpdmConditionalBox';
+        subBukanBox.className = 'hidden-section pt-4 border-t border-slate-200 space-y-3';
+        const subBukanTitle = document.createElement('p');
+        subBukanTitle.className = 'text-xs font-black text-amber-800 uppercase tracking-wide';
+        subBukanTitle.textContent = 'Pencapaian Tertinggi Penyertaan Selain Pertandingan Pemerkasaan Digital Murid (Yang Tertinggi)';
+        const gridBukan = document.createElement('div');
+        gridBukan.className = 'grid grid-cols-1 sm:grid-cols-3 gap-3';
+        gridBukan.appendChild(createNumberField('bukan_ppdm_negeri', 'Negeri (Bilangan)', '0'));
+        gridBukan.appendChild(createNumberField('bukan_ppdm_kebangsaan', 'Kebangsaan (Bilangan)', '0'));
+        gridBukan.appendChild(createNumberField('bukan_ppdm_antarabangsa', 'Antarabangsa (Bilangan)', '0'));
+        subBukanBox.appendChild(subBukanTitle);
+        subBukanBox.appendChild(gridBukan);
+        cardBukanPpdm.appendChild(subBukanBox);
+        frag.appendChild(cardBukanPpdm);
+
+        const cardDcs = document.createElement('div');
+        cardDcs.className = 'bg-slate-50 p-5 rounded-2xl border border-slate-100 space-y-3';
+        const hDcs = document.createElement('h5');
+        hDcs.className = 'text-sm font-black text-slate-800';
+        hDcs.textContent = 'Pencapaian Tahun Sebelum Digital Competency Score (DCS)';
+        cardDcs.appendChild(hDcs);
+        cardDcs.appendChild(createVerticalRadioGroup('dcs_tahun_sebelum', DCS_OPTIONS));
+        frag.appendChild(cardDcs);
+
+        const cardPensijilan = document.createElement('div');
+        cardPensijilan.className = 'bg-slate-50 p-5 rounded-2xl border border-slate-100 space-y-3';
+        const hCert = document.createElement('h5');
+        hCert.className = 'text-sm font-black text-slate-800';
+        hCert.textContent = 'Pensijilan Guru (Rekod Tahun Sebelum)';
+        const certContainer = document.createElement('div');
+        certContainer.id = 'pensijilanGuruSummaryBox';
+        cardPensijilan.appendChild(hCert);
+        cardPensijilan.appendChild(certContainer);
+        frag.appendChild(cardPensijilan);
+
+        ppdmContainer.appendChild(frag);
+    }
+
+    const keistimewaanContainer = document.getElementById('container-keistimewaan');
+    if (keistimewaanContainer) {
+        clearElement(keistimewaanContainer);
+        const frag = document.createDocumentFragment();
+
+        const cardLaman = document.createElement('div');
+        cardLaman.className = 'bg-slate-50 p-5 rounded-2xl border border-slate-100 space-y-3';
+        const hLaman = document.createElement('h5');
+        hLaman.className = 'text-sm font-black text-slate-800';
+        hLaman.textContent = 'Pembinaan Laman Rasmi Sekolah';
+        cardLaman.appendChild(hLaman);
+        cardLaman.appendChild(createVerticalRadioGroup('laman_rasmi_sekolah', LAMAN_RASMI_OPTIONS));
+        frag.appendChild(cardLaman);
+
+        const cardInovasi = document.createElement('div');
+        cardInovasi.className = 'bg-slate-50 p-5 rounded-2xl border border-slate-100 space-y-3';
+        const hInovasi = document.createElement('h5');
+        hInovasi.className = 'text-sm font-black text-slate-800';
+        hInovasi.textContent = 'Penyertaan dalam pertandingan Inovasi Digital Pendidikan';
+        cardInovasi.appendChild(hInovasi);
+        cardInovasi.appendChild(createVerticalRadioGroup('inovasi_digital_pendidikan', INOVASI_DIGITAL_OPTIONS));
+        frag.appendChild(cardInovasi);
+
+        frag.appendChild(createBinaryOptionCard({
+            key: 'anugerah_bstp_sstp',
+            label: 'Pencapaian dan Anugerah Pendigitalan Sekolah Anjuran BSTP atau SSTP untuk tahun semasa'
+        }));
+
+        keistimewaanContainer.appendChild(frag);
+    }
+}
+
+function toggleBukanPpdmFields(show) {
+    const box = document.getElementById('bukanPpdmConditionalBox');
+    if (!box) return;
+    if (show) {
+        box.classList.remove('hidden-section');
+    } else {
+        box.classList.add('hidden-section');
+        ['bukan_ppdm_negeri', 'bukan_ppdm_kebangsaan', 'bukan_ppdm_antarabangsa'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) el.value = '';
         });
     }
 }
 
-// KIRAN PENGATURCARAAN (DINAMIK) & KEMASKINI UI
-window.calculateScore = function(isSilentInit = false) {
-    let total = 0;
-    let dimensionScores = { d1:0, d2:0, d3:0, d4:0, d5:0, d6:0 };
-    let detailScores = {};
+async function refreshGuruCertifications(kodSekolah, notifyUserOnZero = false) {
+    const bilGuru = getIntInputValue('bilGuru') || 0;
+    const currentYear = new Date().getFullYear();
+    try {
+        latestGuruCertStats = await PenataranService.getGuruCertStatsPreviousYear(
+            kodSekolah,
+            bilGuru,
+            currentYear
+        );
+    } catch {
+        latestGuruCertStats = {
+            blocked: bilGuru <= 0,
+            reason: bilGuru <= 0 ? 'BIL_GURU_ZERO' : 'FETCH_ERROR',
+            targetYear: currentYear - 1,
+            bilGuru,
+            breakdown: [],
+            medianPercent: 0,
+            score: 0
+        };
+    }
+    renderGuruCertSummaryUI(latestGuruCertStats, notifyUserOnZero);
+}
 
-    const checkedRadios = document.querySelectorAll('input[type="radio"]:checked');
-    const answeredCount = checkedRadios.length;
+function renderGuruCertSummaryUI(stats, notifyUserOnZero) {
+    const container = document.getElementById('pensijilanGuruSummaryBox');
+    if (!container) return;
+    clearElement(container);
 
-    checkedRadios.forEach(radio => {
-        let val = parseInt(radio.value) || 0;
-        total += val;
-        detailScores[radio.name] = val;
-        
-        if(radio.name.startsWith('d1')) dimensionScores.d1 += val;
-        if(radio.name.startsWith('d2')) dimensionScores.d2 += val;
-        if(radio.name.startsWith('d3')) dimensionScores.d3 += val;
-        if(radio.name.startsWith('d4')) dimensionScores.d4 += val;
-        if(radio.name.startsWith('d5')) dimensionScores.d5 += val;
-        if(radio.name.startsWith('d6')) dimensionScores.d6 += val;
+    if (stats.blocked) {
+        const alertBox = document.createElement('div');
+        alertBox.className = 'p-4 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 space-y-3';
+
+        const msgP = document.createElement('p');
+        msgP.className = 'text-xs font-bold leading-relaxed';
+        msgP.textContent = 'Bilangan guru pada bahagian Maklumat Asas & Personel adalah 0. Sistem tidak membuat sebarang kiraan pensijilan. Sila kemaskini bahagian bilangan guru terlebih dahulu.';
+
+        const jumpBtn = document.createElement('button');
+        jumpBtn.type = 'button';
+        jumpBtn.className = 'min-h-[40px] px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition inline-flex items-center gap-2';
+        jumpBtn.textContent = 'Kemaskini Bilangan Guru';
+        jumpBtn.addEventListener('click', () => {
+            window.switchTab('tab-maklumat', document.getElementById('nav-maklumat'));
+            const bilGuruInput = document.getElementById('bilGuru');
+            if (bilGuruInput) bilGuruInput.focus();
+        });
+
+        alertBox.appendChild(msgP);
+        alertBox.appendChild(jumpBtn);
+        container.appendChild(alertBox);
+
+        if (notifyUserOnZero) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Bilangan Guru Diperlukan',
+                text: 'Sila kemaskini bahagian bilangan guru pada Maklumat Asas & Personel terlebih dahulu sebelum sistem mengira pensijilan guru.',
+                confirmButtonColor: '#d97706'
+            });
+        }
+        return;
+    }
+
+    const metaP = document.createElement('p');
+    metaP.className = 'text-xs text-slate-600 font-medium';
+    metaP.textContent = `Kiraan automatik berdasarkan rekod pensijilan GURU tahun ${stats.targetYear} dibahagikan dengan ${stats.bilGuru} orang guru. Median peratus semasa: ${stats.medianPercent.toFixed(2)}%.`;
+    container.appendChild(metaP);
+
+    const tableWrap = document.createElement('div');
+    tableWrap.className = 'overflow-x-auto rounded-xl border border-slate-200 bg-white mt-2';
+
+    const table = document.createElement('table');
+    table.className = 'w-full text-xs text-left';
+
+    const thead = document.createElement('thead');
+    thead.className = 'bg-slate-100 text-[10px] font-black uppercase text-slate-500 border-b border-slate-200';
+    const headTr = document.createElement('tr');
+    ['Sijil Profesional Guru', 'Bilangan', 'Peratus (%)'].forEach((heading, idx) => {
+        const th = document.createElement('th');
+        th.className = idx === 0 ? 'px-4 py-2.5' : 'px-4 py-2.5 text-center';
+        th.textContent = heading;
+        headTr.appendChild(th);
+    });
+    thead.appendChild(headTr);
+    table.appendChild(thead);
+
+    const tbody = document.createElement('tbody');
+    tbody.className = 'divide-y divide-slate-100';
+    (stats.breakdown || []).forEach((item) => {
+        const tr = document.createElement('tr');
+        const tdNama = document.createElement('td');
+        tdNama.className = 'px-4 py-2 font-semibold text-slate-700';
+        tdNama.textContent = item.nama;
+
+        const tdBil = document.createElement('td');
+        tdBil.className = 'px-4 py-2 text-center font-bold text-slate-800';
+        tdBil.textContent = String(item.jumlah);
+
+        const tdPct = document.createElement('td');
+        tdPct.className = 'px-4 py-2 text-center font-bold text-blue-700';
+        tdPct.textContent = `${item.peratus.toFixed(2)}%`;
+
+        tr.appendChild(tdNama);
+        tr.appendChild(tdBil);
+        tr.appendChild(tdPct);
+        tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    tableWrap.appendChild(table);
+    container.appendChild(tableWrap);
+}
+
+function hydrateSavedAnswers(jawapan) {
+    if (!jawapan || typeof jawapan !== 'object') return;
+
+    PENYELARAS_ICT_ITEMS.forEach((item) => setRadioValue(item.key, jawapan[item.key]));
+    ADMIN_DELIMA_ITEMS.forEach((item) => setRadioValue(item.key, jawapan[item.key]));
+
+    const numberFields = [
+        'ppdm_bil_penyertaan',
+        'ppdm_pencapaian_negeri',
+        'ppdm_pencapaian_kebangsaan',
+        'ppdm_pencapaian_antarabangsa',
+        'bukan_ppdm_negeri',
+        'bukan_ppdm_kebangsaan',
+        'bukan_ppdm_antarabangsa'
+    ];
+    numberFields.forEach((id) => {
+        const el = document.getElementById(id);
+        if (el && jawapan[id] !== undefined && jawapan[id] !== null) {
+            el.value = String(jawapan[id]);
+        }
     });
 
-    // PENGIRAAN DINAMIK: Mengikut soalan yang telah dijawab sahaja
-    const dynamicMaxScore = answeredCount > 0 ? (answeredCount * 4) : 120;
-    const percent = answeredCount > 0 ? (total / dynamicMaxScore) * 100 : 0;
+    if (jawapan.bukan_ppdm_status) {
+        setRadioValue('bukan_ppdm_status', jawapan.bukan_ppdm_status);
+        toggleBukanPpdmFields(jawapan.bukan_ppdm_status === 'ADA');
+    }
+
+    setRadioValue('dcs_tahun_sebelum', jawapan.dcs_tahun_sebelum);
+    setRadioValue('laman_rasmi_sekolah', jawapan.laman_rasmi_sekolah);
+    setRadioValue('inovasi_digital_pendidikan', jawapan.inovasi_digital_pendidikan);
+    setRadioValue('anugerah_bstp_sstp', jawapan.anugerah_bstp_sstp);
+}
+
+function resolveHighestTierScore(negeriCount, kebangsaanCount, antarabangsaCount) {
+    if ((antarabangsaCount || 0) > 0) return 3;
+    if ((kebangsaanCount || 0) > 0) return 2;
+    if ((negeriCount || 0) > 0) return 1;
+    return 0;
+}
+
+window.calculateScore = function(isSilentInit = false) {
+    const answers = {};
+    let answeredCount = 0;
+    const totalCriteria = 18;
+
+    let skorPenyelarasIct = 0;
+    PENYELARAS_ICT_ITEMS.forEach((item) => {
+        const val = getRadioValue(item.key);
+        if (val) {
+            answers[item.key] = val;
+            answeredCount += 1;
+            if (val === 'ADA') skorPenyelarasIct += 3;
+        }
+    });
+
+    let skorAdminDelima = 0;
+    ADMIN_DELIMA_ITEMS.forEach((item) => {
+        const val = getRadioValue(item.key);
+        if (val) {
+            answers[item.key] = val;
+            answeredCount += 1;
+            if (val === 'ADA') skorAdminDelima += 3;
+        }
+    });
+
+    const bilPenyertaanPpdm = getIntInputValue('ppdm_bil_penyertaan');
+    let skorPenyertaanPpdm = 0;
+    if (bilPenyertaanPpdm !== null) {
+        answers.ppdm_bil_penyertaan = bilPenyertaanPpdm;
+        answeredCount += 1;
+        if (bilPenyertaanPpdm > 5) {
+            skorPenyertaanPpdm = 3;
+        } else if (bilPenyertaanPpdm >= 1) {
+            skorPenyertaanPpdm = 1;
+        }
+    }
+
+    const ppdmNeg = getIntInputValue('ppdm_pencapaian_negeri');
+    const ppdmKeb = getIntInputValue('ppdm_pencapaian_kebangsaan');
+    const ppdmAnt = getIntInputValue('ppdm_pencapaian_antarabangsa');
+    if (ppdmNeg !== null) answers.ppdm_pencapaian_negeri = ppdmNeg;
+    if (ppdmKeb !== null) answers.ppdm_pencapaian_kebangsaan = ppdmKeb;
+    if (ppdmAnt !== null) answers.ppdm_pencapaian_antarabangsa = ppdmAnt;
+    if (ppdmNeg !== null || ppdmKeb !== null || ppdmAnt !== null) {
+        answeredCount += 1;
+    }
+    const skorPencapaianPpdm = resolveHighestTierScore(ppdmNeg, ppdmKeb, ppdmAnt);
+
+    const bukanPpdmStatus = getRadioValue('bukan_ppdm_status');
+    let skorBukanPpdm = 0;
+    if (bukanPpdmStatus) {
+        answers.bukan_ppdm_status = bukanPpdmStatus;
+        answeredCount += 1;
+        if (bukanPpdmStatus === 'ADA') {
+            const bukanNeg = getIntInputValue('bukan_ppdm_negeri');
+            const bukanKeb = getIntInputValue('bukan_ppdm_kebangsaan');
+            const bukanAnt = getIntInputValue('bukan_ppdm_antarabangsa');
+            if (bukanNeg !== null) answers.bukan_ppdm_negeri = bukanNeg;
+            if (bukanKeb !== null) answers.bukan_ppdm_kebangsaan = bukanKeb;
+            if (bukanAnt !== null) answers.bukan_ppdm_antarabangsa = bukanAnt;
+            skorBukanPpdm = resolveHighestTierScore(bukanNeg, bukanKeb, bukanAnt);
+        }
+    }
+
+    const dcsChoice = getRadioValue('dcs_tahun_sebelum');
+    let skorDcs = 0;
+    if (dcsChoice) {
+        answers.dcs_tahun_sebelum = dcsChoice;
+        answeredCount += 1;
+        const foundDcs = DCS_OPTIONS.find((o) => o.value === dcsChoice);
+        skorDcs = foundDcs ? foundDcs.score : 0;
+    }
+
+    const skorPensijilanGuru = latestGuruCertStats && !latestGuruCertStats.blocked
+        ? Number(latestGuruCertStats.score) || 0
+        : 0;
+    if (latestGuruCertStats && !latestGuruCertStats.blocked) {
+        answeredCount += 1;
+    }
+
+    const skorPpdm = skorPenyertaanPpdm + skorPencapaianPpdm + skorBukanPpdm + skorDcs + skorPensijilanGuru;
+
+    const lamanChoice = getRadioValue('laman_rasmi_sekolah');
+    let skorLaman = 0;
+    if (lamanChoice) {
+        answers.laman_rasmi_sekolah = lamanChoice;
+        answeredCount += 1;
+        const foundLaman = LAMAN_RASMI_OPTIONS.find((o) => o.value === lamanChoice);
+        skorLaman = foundLaman ? foundLaman.score : 0;
+    }
+
+    const inovasiChoice = getRadioValue('inovasi_digital_pendidikan');
+    let skorInovasi = 0;
+    if (inovasiChoice) {
+        answers.inovasi_digital_pendidikan = inovasiChoice;
+        answeredCount += 1;
+        const foundInovasi = INOVASI_DIGITAL_OPTIONS.find((o) => o.value === inovasiChoice);
+        skorInovasi = foundInovasi ? foundInovasi.score : 0;
+    }
+
+    const anugerahChoice = getRadioValue('anugerah_bstp_sstp');
+    let skorAnugerah = 0;
+    if (anugerahChoice) {
+        answers.anugerah_bstp_sstp = anugerahChoice;
+        answeredCount += 1;
+        if (anugerahChoice === 'ADA') skorAnugerah = 3;
+    }
+
+    const skorKeistimewaan = skorLaman + skorInovasi + skorAnugerah;
+
+    const total = skorPenyelarasIct + skorAdminDelima + skorPpdm + skorKeistimewaan;
+    const percent = (total / COMPONENT_MAX_SCORES.total) * 100;
     
-    const displayScoreEl = document.getElementById('displayScore');
     const displayPercentEl = document.getElementById('displayPercent');
-    
-    if (displayScoreEl) displayScoreEl.innerText = `${total} / ${dynamicMaxScore}`;
-    if (displayPercentEl) displayPercentEl.innerText = `${percent.toFixed(1)}%`;
+    if (displayPercentEl) displayPercentEl.textContent = `${percent.toFixed(1)}%`;
     
     let ratingText = '';
-    let starsHTML = '';
-    
-    // Logik bintang berdasarkan purata respons (Dynamic Average)
     let starCount = 0;
     if (answeredCount > 0) {
         if (percent >= 90) starCount = 5;
@@ -234,30 +751,52 @@ window.calculateScore = function(isSilentInit = false) {
     else if (starCount === 1) ratingText = '1 Bintang (Lemah)';
     else ratingText = 'Belum Dinilai';
 
-    for(let i=0; i<5; i++) {
-        starsHTML += i < starCount ? '<i class="fas fa-star drop-shadow-sm text-amber-400"></i>' : '<i class="far fa-star opacity-40 text-amber-400"></i>';
-    }
-    
     const displayRatingEl = document.getElementById('displayRating');
     if (displayRatingEl) {
-        displayRatingEl.innerHTML = starsHTML + `<div class='text-xs text-amber-200 mt-2 font-black uppercase tracking-widest drop-shadow-sm'>${ratingText}</div>`;
+        clearElement(displayRatingEl);
+        const starFrag = document.createDocumentFragment();
+        for (let i = 0; i < 5; i += 1) {
+            const icon = document.createElement('i');
+            icon.className = i < starCount
+                ? 'fas fa-star drop-shadow-sm text-amber-400'
+                : 'far fa-star opacity-40 text-amber-400';
+            starFrag.appendChild(icon);
+        }
+        const labelDiv = document.createElement('div');
+        labelDiv.className = 'text-xs text-amber-200 mt-2 font-black uppercase tracking-widest drop-shadow-sm';
+        labelDiv.textContent = ratingText;
+        starFrag.appendChild(labelDiv);
+        displayRatingEl.appendChild(starFrag);
     }
 
-    const calcResult = { total, percent, ratingText, dimensionScores, detailScores, dynamicMaxScore };
+    const dimensionScores = {
+        penyelaras_ict: skorPenyelarasIct,
+        admin_delima: skorAdminDelima,
+        ppdm: skorPpdm,
+        keistimewaan: skorKeistimewaan
+    };
 
-    // PENYIMPANAN AUTO (DEBOUNCE)
-    // Berjalan bagi apa-apa input form waima radio atau jumlah guru/murid
+    const calcResult = {
+        total,
+        maxScore: COMPONENT_MAX_SCORES.total,
+        percent,
+        ratingText,
+        dimensionScores,
+        answers,
+        answeredCount,
+        totalCriteria
+    };
+
     if (!isSilentInit) {
         clearTimeout(autoSaveTimeout);
         autoSaveTimeout = setTimeout(() => {
             triggerAutoSave(calcResult);
-        }, 1500); // Tunggu 1.5 saat selepas pengguna berhenti klik sebelum menyimpan
+        }, 1500);
     }
 
     return calcResult;
 }
 
-// ENJIN PENYIMPANAN AUTO LATAR BELAKANG
 async function triggerAutoSave(calcResult) {
     const kodSekolah = document.getElementById('kodSekolah').value;
     const namaSekolah = document.getElementById('namaSekolah').value;
@@ -269,9 +808,28 @@ async function triggerAutoSave(calcResult) {
     const bilMurid = parseInt(document.getElementById('bilMurid').value) || 0;
 
     const skorJSON = {
-        d1: calcResult.dimensionScores.d1, d2: calcResult.dimensionScores.d2, d3: calcResult.dimensionScores.d3,
-        d4: calcResult.dimensionScores.d4, d5: calcResult.dimensionScores.d5, d6: calcResult.dimensionScores.d6,
-        details: calcResult.detailScores
+        versi: PENATARAN_SCHEMA_VERSION,
+        komponen: {
+            penyelaras_ict: {
+                skor: calcResult.dimensionScores.penyelaras_ict,
+                maksimum: COMPONENT_MAX_SCORES.penyelaras_ict
+            },
+            admin_delima: {
+                skor: calcResult.dimensionScores.admin_delima,
+                maksimum: COMPONENT_MAX_SCORES.admin_delima
+            },
+            ppdm: {
+                skor: calcResult.dimensionScores.ppdm,
+                maksimum: COMPONENT_MAX_SCORES.ppdm
+            },
+            keistimewaan: {
+                skor: calcResult.dimensionScores.keistimewaan,
+                maksimum: COMPONENT_MAX_SCORES.keistimewaan
+            }
+        },
+        jawapan: calcResult.answers,
+        pensijilan_guru: latestGuruCertStats,
+        skor_maksimum: COMPONENT_MAX_SCORES.total
     };
 
     const payload = {
@@ -290,15 +848,13 @@ async function triggerAutoSave(calcResult) {
         const slu = document.getElementById('statusLastUpdate');
         const sb = document.getElementById('statusBar');
         if (sb) sb.classList.remove('hidden');
-        if (slu) slu.innerText = new Date().toLocaleString('ms-MY');
+        if (slu) slu.textContent = new Date().toLocaleString('ms-MY');
         showAutoSaveIndicator(false, true);
     } catch (err) {
-        console.error("Auto-save failed:", err);
         showAutoSaveIndicator(false, false);
     }
 }
 
-// PENUNJUK VISUAL PENYIMPANAN AUTO
 function showAutoSaveIndicator(isSaving, isSuccess = true) {
     let indicator = document.getElementById('autoSaveToast');
     if (!indicator) {
@@ -308,17 +864,28 @@ function showAutoSaveIndicator(isSaving, isSuccess = true) {
         document.body.appendChild(indicator);
     }
     
+    clearElement(indicator);
+    const icon = document.createElement('i');
+    const textSpan = document.createElement('span');
+
     if (isSaving) {
         indicator.className = 'fixed top-4 right-4 text-[10px] font-bold px-4 py-2 rounded-full shadow-lg z-50 transition-all duration-300 flex items-center gap-2 pointer-events-none transform translate-y-0 bg-blue-600 text-white opacity-100';
-        indicator.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Menyimpan Auto...';
+        icon.className = 'fas fa-circle-notch fa-spin';
+        textSpan.textContent = 'Menyimpan Auto...';
+        indicator.appendChild(icon);
+        indicator.appendChild(textSpan);
     } else {
         if (isSuccess) {
             indicator.className = 'fixed top-4 right-4 text-[10px] font-bold px-4 py-2 rounded-full shadow-lg z-50 transition-all duration-300 flex items-center gap-2 pointer-events-none transform translate-y-0 bg-emerald-500 text-white opacity-100';
-            indicator.innerHTML = '<i class="fas fa-check-circle"></i> Tersimpan';
+            icon.className = 'fas fa-check-circle';
+            textSpan.textContent = 'Tersimpan';
         } else {
             indicator.className = 'fixed top-4 right-4 text-[10px] font-bold px-4 py-2 rounded-full shadow-lg z-50 transition-all duration-300 flex items-center gap-2 pointer-events-none transform translate-y-0 bg-red-500 text-white opacity-100';
-            indicator.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Gagal Menyimpan';
+            icon.className = 'fas fa-exclamation-triangle';
+            textSpan.textContent = 'Gagal Menyimpan';
         }
+        indicator.appendChild(icon);
+        indicator.appendChild(textSpan);
         setTimeout(() => {
             indicator.classList.replace('translate-y-0', '-translate-y-10');
             indicator.classList.replace('opacity-100', 'opacity-0');
@@ -326,50 +893,13 @@ function showAutoSaveIndicator(isSaving, isSuccess = true) {
     }
 }
 
-// LOGIK KESAHAN (VALIDATION) PENUKARAN TAB
-function validateCurrentTab() {
-    const activeTab = document.querySelector('.tab-content:not(.hidden-section)');
-    if (!activeTab) return true;
-
-    const tabId = activeTab.id; // contoh: 'tab-d1'
-    if (!tabId.startsWith('tab-d')) return true;
-
-    const dimensionPrefix = tabId.split('-')[1]; // dapat 'd1'
-
-    // Kira jumlah soalan untuk dimensi semasa
-    const allRadios = Array.from(document.querySelectorAll(`input[type="radio"][name^="${dimensionPrefix}"]`));
-    const uniqueNames = new Set(allRadios.map(r => r.name));
-    const totalQuestions = uniqueNames.size;
-
-    // Kira bilangan soalan yang dijawab
-    const answeredQuestions = document.querySelectorAll(`input[type="radio"][name^="${dimensionPrefix}"]:checked`).length;
-
-    // Jika telah bermula, WAJIB diselesaikan. Jika kosong (0), dibenarkan lompat (skip).
-    if (answeredQuestions > 0 && answeredQuestions < totalQuestions) {
-        Swal.fire({
-            icon: 'warning',
-            title: 'Bahagian Belum Lengkap',
-            text: `Anda telah menjawab ${answeredQuestions} daripada ${totalQuestions} item dalam bahagian ini. Sila lengkapkan kesemua penilaian sebelum beralih ke dimensi lain.`,
-            confirmButtonColor: '#f59e0b',
-            customClass: { popup: 'rounded-3xl' }
-        });
-        return false;
-    }
-
-    return true;
-}
-
-// NAVIGASI UI
 window.switchTab = function(tabId, navElement) {
-    if (!validateCurrentTab()) {
-        return; // Halang penukaran tab jika tidak melepasi pengesahan
-    }
-
     document.querySelectorAll('.tab-content').forEach(tab => tab.classList.add('hidden-section'));
-    document.getElementById(tabId).classList.remove('hidden-section');
+    const targetTab = document.getElementById(tabId);
+    if (targetTab) targetTab.classList.remove('hidden-section');
     
     document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
-    navElement.classList.add('active');
+    if (navElement) navElement.classList.add('active');
     
     window.scrollTo({ top: 0, behavior: 'smooth' });
     
@@ -378,42 +908,110 @@ window.switchTab = function(tabId, navElement) {
         document.getElementById('sidebarOverlay').classList.add('hidden');
     }
     
-    // Paksa auto-save jika menukar tab (bagi memastikan mana-mana data yang diedit disimpan)
     clearTimeout(autoSaveTimeout);
     triggerAutoSave(calculateScore(true));
 }
 
-window.updateAnalysisView = function() {
-    const result = calculateScore(true); // Gunakan silent calculate
-    const tbody = document.getElementById('analysisTableBody');
-    tbody.innerHTML = '';
-    
-    const checkedRadios = document.querySelectorAll('input[type="radio"]:checked');
-    
-    if (checkedRadios.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="3" class="px-6 py-8 text-center text-slate-400 font-bold">Tiada data penilaian direkodkan lagi.</td></tr>`;
-    } else {
-        checkedRadios.forEach(radio => {
-            const name = radio.name; 
-            const score = parseInt(radio.value); 
-            const title = rubricTitles[name] || name;
-            
-            let badgeClass = score === 4 ? 'bg-emerald-100 text-emerald-800 border-emerald-200' : 
-                             score === 3 ? 'bg-blue-100 text-blue-800 border-blue-200' : 
-                             score === 2 ? 'bg-amber-100 text-amber-800 border-amber-200' : 
-                             'bg-red-100 text-red-800 border-red-200';
-            let statusText = score === 4 ? 'Cemerlang' : score === 3 ? 'Baik' : score === 2 ? 'Sederhana' : 'Lemah';
-            
-            tbody.innerHTML += `
-            <tr class="bg-white border-b border-slate-100 hover:bg-slate-50 transition">
-                <td class="px-6 py-4 font-bold text-slate-700 leading-snug border-r border-slate-100">${title}</td>
-                <td class="px-6 py-4 text-center font-black text-slate-800 border-r border-slate-100 bg-slate-50/50">${score}</td>
-                <td class="px-6 py-4 text-center">
-                    <span class="${badgeClass} border px-3 py-1 rounded-md text-[10px] font-black uppercase tracking-widest shadow-sm inline-block min-w-[90px]">${statusText}</span>
-                </td>
-            </tr>`;
+function buildReviewRows(answers) {
+    const rows = [];
+
+    PENYELARAS_ICT_ITEMS.forEach((item) => {
+        rows.push({
+            title: `Penyelaras ICT — ${item.label}`,
+            status: answers[item.key] || 'BELUM DIISI'
         });
-    }
+    });
+
+    ADMIN_DELIMA_ITEMS.forEach((item) => {
+        rows.push({
+            title: `Admin DELIMa — ${item.label}`,
+            status: answers[item.key] || 'BELUM DIISI'
+        });
+    });
+
+    rows.push({
+        title: 'PPDM — Penyertaan PPDM Tahun Sebelum (Bilangan Keseluruhan)',
+        status: answers.ppdm_bil_penyertaan !== undefined ? `${answers.ppdm_bil_penyertaan} penyertaan` : 'BELUM DIISI'
+    });
+
+    rows.push({
+        title: 'PPDM — Pencapaian PPDM Tahun Sebelum (Negeri / Kebangsaan / Antarabangsa)',
+        status: `Negeri: ${answers.ppdm_pencapaian_negeri ?? 0} | Kebangsaan: ${answers.ppdm_pencapaian_kebangsaan ?? 0} | Antarabangsa: ${answers.ppdm_pencapaian_antarabangsa ?? 0}`
+    });
+
+    const bukanStatus = answers.bukan_ppdm_status || 'BELUM DIISI';
+    const bukanDetail = bukanStatus === 'ADA'
+        ? `ADA (Negeri: ${answers.bukan_ppdm_negeri ?? 0} | Kebangsaan: ${answers.bukan_ppdm_kebangsaan ?? 0} | Antarabangsa: ${answers.bukan_ppdm_antarabangsa ?? 0})`
+        : bukanStatus;
+    rows.push({
+        title: 'PPDM — Penyertaan BUKAN PPDM Tahun Sebelum',
+        status: bukanDetail
+    });
+
+    const dcsOpt = DCS_OPTIONS.find((o) => o.value === answers.dcs_tahun_sebelum);
+    rows.push({
+        title: 'PPDM — Pencapaian Tahun Sebelum Digital Competency Score (DCS)',
+        status: dcsOpt ? dcsOpt.label : 'BELUM DIISI'
+    });
+
+    rows.push({
+        title: `PPDM — Pensijilan Guru Tahun Sebelum (${latestGuruCertStats.targetYear})`,
+        status: latestGuruCertStats.blocked
+            ? 'BILANGAN GURU = 0 (PERLU KEMASKINI)'
+            : `Median ${latestGuruCertStats.medianPercent.toFixed(2)}% (${latestGuruCertStats.bilGuru} guru)`
+    });
+
+    const lamanOpt = LAMAN_RASMI_OPTIONS.find((o) => o.value === answers.laman_rasmi_sekolah);
+    rows.push({
+        title: 'Keistimewaan Sekolah — Pembinaan Laman Rasmi Sekolah',
+        status: lamanOpt ? lamanOpt.label : 'BELUM DIISI'
+    });
+
+    const inovasiOpt = INOVASI_DIGITAL_OPTIONS.find((o) => o.value === answers.inovasi_digital_pendidikan);
+    rows.push({
+        title: 'Keistimewaan Sekolah — Penyertaan Pertandingan Inovasi Digital Pendidikan',
+        status: inovasiOpt ? inovasiOpt.label : 'BELUM DIISI'
+    });
+
+    rows.push({
+        title: 'Keistimewaan Sekolah — Pencapaian & Anugerah Pendigitalan Sekolah (BSTP / SSTP)',
+        status: answers.anugerah_bstp_sstp || 'BELUM DIISI'
+    });
+
+    return rows;
+}
+
+window.updateAnalysisView = function() {
+    const result = calculateScore(true);
+    const tbody = document.getElementById('analysisTableBody');
+    if (!tbody) return;
+    clearElement(tbody);
+
+    const reviewRows = buildReviewRows(result.answers);
+    const frag = document.createDocumentFragment();
+    reviewRows.forEach((row) => {
+        const tr = document.createElement('tr');
+        tr.className = 'bg-white border-b border-slate-100 hover:bg-slate-50 transition';
+
+        const tdTitle = document.createElement('td');
+        tdTitle.className = 'px-6 py-4 font-bold text-slate-700 leading-snug border-r border-slate-100';
+        tdTitle.textContent = row.title;
+
+        const tdStatus = document.createElement('td');
+        tdStatus.className = 'px-6 py-4 text-center';
+        const badge = document.createElement('span');
+        const isUnfilled = row.status === 'BELUM DIISI' || row.status.includes('PERLU KEMASKINI');
+        badge.className = isUnfilled
+            ? 'bg-amber-100 text-amber-800 border border-amber-200 px-3 py-1 rounded-md text-[10px] font-black uppercase tracking-wider inline-block wrap-safe'
+            : 'bg-blue-50 text-blue-800 border border-blue-200 px-3 py-1 rounded-md text-[10px] font-black uppercase tracking-wider inline-block wrap-safe';
+        badge.textContent = row.status;
+        tdStatus.appendChild(badge);
+
+        tr.appendChild(tdTitle);
+        tr.appendChild(tdStatus);
+        frag.appendChild(tr);
+    });
+    tbody.appendChild(frag);
     
     updateRadarChart(result.dimensionScores);
 }
@@ -421,12 +1019,10 @@ window.updateAnalysisView = function() {
 function updateRadarChart(scores) {
     const ctx = document.getElementById('radarChart').getContext('2d');
     const dataValues = [
-        (scores.d1/32)*100, 
-        (scores.d2/12)*100, 
-        (scores.d3/24)*100, 
-        (scores.d4/16)*100, 
-        (scores.d5/16)*100, 
-        (scores.d6/20)*100
+        (scores.penyelaras_ict / COMPONENT_MAX_SCORES.penyelaras_ict) * 100,
+        (scores.admin_delima / COMPONENT_MAX_SCORES.admin_delima) * 100,
+        (scores.ppdm / COMPONENT_MAX_SCORES.ppdm) * 100,
+        (scores.keistimewaan / COMPONENT_MAX_SCORES.keistimewaan) * 100
     ];
     
     if (radarChartInstance) radarChartInstance.destroy();
@@ -434,7 +1030,7 @@ function updateRadarChart(scores) {
     radarChartInstance = new Chart(ctx, {
         type: 'radar',
         data: { 
-            labels: ['Pengurusan', 'Guna DELIMa', 'Pembudayaan', 'Urus DELIMa', 'Pensijilan', 'Bintang Sekolah'], 
+            labels: ['Penyelaras ICT', 'Admin DELIMa', 'PPDM', 'Keistimewaan Sekolah'], 
             datasets: [{ 
                 label: 'Pencapaian (%)', 
                 data: dataValues, 
@@ -463,24 +1059,40 @@ function updateRadarChart(scores) {
     });
 }
 
-// JANA PDF MENGGUNAKAN TEMPLAT TERSEMBUNYI
 window.generatePDF = function() {
-    document.getElementById('pdf-namaSekolah').innerText = document.getElementById('namaSekolah').value || "-";
-    document.getElementById('pdf-kodSekolah').innerText = document.getElementById('kodSekolah').value || "-";
-    document.getElementById('pdf-tarikh').innerText = new Date().toLocaleDateString('ms-MY', { day: '2-digit', month: 'long', year: 'numeric' });
+    setTextById('pdf-namaSekolah', document.getElementById('namaSekolah').value || "-");
+    setTextById('pdf-kodSekolah', document.getElementById('kodSekolah').value || "-");
+    setTextById('pdf-tarikh', new Date().toLocaleDateString('ms-MY', { day: '2-digit', month: 'long', year: 'numeric' }));
     
     const calc = calculateScore(true);
-    document.getElementById('pdf-skor').innerText = calc.total;
-    document.getElementById('pdf-peratus').innerText = calc.percent.toFixed(2) + "%";
-    document.getElementById('pdf-penarafan').innerText = calc.ratingText;
+    setTextById('pdf-skor', `${calc.total} / ${calc.maxScore}`);
+    setTextById('pdf-peratus', `${calc.percent.toFixed(2)}%`);
+    setTextById('pdf-penarafan', calc.ratingText);
     
     document.getElementById('pdf-chart-img').src = document.getElementById('radarChart').toDataURL("image/png");
     
-    const pdfTable = document.getElementById('pdf-table-body'); 
-    pdfTable.innerHTML = "";
-    document.querySelectorAll('input[type="radio"]:checked').forEach(radio => {
-        pdfTable.innerHTML += `<tr><td style="padding:5px;">${rubricTitles[radio.name] || radio.name}</td><td style="text-align:center; font-weight:bold; padding:5px;">${radio.value}</td></tr>`;
-    });
+    const pdfTable = document.getElementById('pdf-table-body');
+    if (pdfTable) {
+        clearElement(pdfTable);
+        const frag = document.createDocumentFragment();
+        buildReviewRows(calc.answers).forEach((row) => {
+            const tr = document.createElement('tr');
+            const tdTitle = document.createElement('td');
+            tdTitle.style.padding = '5px';
+            tdTitle.textContent = row.title;
+
+            const tdStatus = document.createElement('td');
+            tdStatus.style.textAlign = 'center';
+            tdStatus.style.fontWeight = 'bold';
+            tdStatus.style.padding = '5px';
+            tdStatus.textContent = row.status;
+
+            tr.appendChild(tdTitle);
+            tr.appendChild(tdStatus);
+            frag.appendChild(tr);
+        });
+        pdfTable.appendChild(frag);
+    }
 
     const element = document.getElementById('pdf-template');
     element.style.display = 'block';
@@ -498,17 +1110,14 @@ window.generatePDF = function() {
     });
 }
 
-// HANTAR (SIMPAN AKHIR & KELUAR)
 window.submitForm = async function() {
-    const checkedCount = document.querySelectorAll('input[type="radio"]:checked').length;
-    
-    // Pastikan simpanan paksa data yang terkini (merangkumi bil_guru/murid jika ia baru diubah)
-    await triggerAutoSave(calculateScore(true));
+    const calc = calculateScore(true);
+    await triggerAutoSave(calc);
 
-    if (checkedCount < 30) {
+    if (calc.answeredCount < calc.totalCriteria) {
         Swal.fire({
             title: 'Selesai Lebih Awal?',
-            text: `Anda baru menjawab ${checkedCount} daripada 30 kriteria. Walau bagaimanapun, data yang anda isi telah pun disimpan oleh sistem. Anda boleh menyambungnya kelak.`,
+            text: `Anda baru melengkapkan ${calc.answeredCount} daripada ${calc.totalCriteria} kriteria Pengurusan Digital Sekolah. Data semasa telah disimpan oleh sistem.`,
             icon: 'info',
             confirmButtonText: 'Kembali Ke Portal',
             confirmButtonColor: '#2563eb'
@@ -523,36 +1132,6 @@ window.submitForm = async function() {
         confirmButtonColor: '#059669',
         confirmButtonText: 'Tutup'
     }).then(() => window.location.href = '../../user.html');
-}
-
-window.showRubricInfo = function(id) {
-    const data = rubricData[id] || { title: rubricTitles[id] || "Rubrik", 4: "Mencapai spesifikasi cemerlang standard rubrik PPD.", 3: "Memuaskan standard asas.", 2: "Dalam fasa permulaan.", 1: "Masih di peringkat awal / tiada pelaksanaan." }; 
-    Swal.fire({ 
-        title: `<span class="text-base font-bold text-slate-800">${data.title}</span>`, 
-        html: `
-        <div class="text-left text-sm space-y-3 mt-4">
-            <div class="p-4 bg-emerald-50 border border-emerald-100 rounded-xl shadow-sm border-l-4 border-l-emerald-500">
-                <span class="font-black text-emerald-700 block mb-1 text-xs uppercase tracking-widest">4 Markah (Cemerlang)</span>
-                <span class="text-slate-600 font-medium">${data[4]}</span>
-            </div>
-            <div class="p-4 bg-blue-50 border border-blue-100 rounded-xl shadow-sm border-l-4 border-l-blue-500">
-                <span class="font-black text-blue-700 block mb-1 text-xs uppercase tracking-widest">3 Markah (Baik)</span>
-                <span class="text-slate-600 font-medium">${data[3]}</span>
-            </div>
-            <div class="p-4 bg-amber-50 border border-amber-100 rounded-xl shadow-sm border-l-4 border-l-amber-500">
-                <span class="font-black text-amber-700 block mb-1 text-xs uppercase tracking-widest">2 Markah (Sederhana)</span>
-                <span class="text-slate-600 font-medium">${data[2]}</span>
-            </div>
-            <div class="p-4 bg-red-50 border border-red-100 rounded-xl shadow-sm border-l-4 border-l-red-500">
-                <span class="font-black text-red-700 block mb-1 text-xs uppercase tracking-widest">1 Markah (Lemah)</span>
-                <span class="text-slate-600 font-medium">${data[1]}</span>
-            </div>
-        </div>`, 
-        width: '600px', 
-        confirmButtonText: 'Tutup',
-        confirmButtonColor: '#1e293b',
-        customClass: { popup: 'rounded-3xl' }
-    });
 }
 
 function toggleLoadingLocal(show) {

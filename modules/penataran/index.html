@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>NADIM - Penataran Sekolah Digital</title>
     
-    <!-- AUTH GUARD -->
+    <script type="module" src="../../js/config/config.js?v=2026.6"></script>
     <script type="module" src="../../js/core/auth.guard.js"></script>
 
     <meta name="theme-color" content="#1e40af">
@@ -73,7 +73,7 @@
         .pdf-table th { background-color: #f0f0f0; font-weight: bold; text-align: left; }
     </style>
 </head>
-<body class="text-slate-800 antialiased flex flex-col h-screen overflow-hidden">
+<body class="text-slate-800 antialiased flex flex-col min-h-dvh h-dvh overflow-hidden">
 
     <!-- Loading Overlay -->
     <div id="loadingOverlay" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/90 backdrop-blur-sm transition-opacity duration-300">
@@ -87,7 +87,7 @@
     <header class="bg-blue-900 text-white p-4 shadow-lg z-40 flex-none">
         <div class="flex justify-between items-center max-w-7xl mx-auto px-2">
             <div class="flex items-center space-x-3">
-                <button id="mobileMenuBtn" class="md:hidden text-white focus:outline-none mr-2 p-2 hover:bg-blue-800 rounded-lg transition">
+                <button type="button" id="mobileMenuBtn" class="md:hidden min-w-[44px] min-h-[44px] text-white focus:outline-none mr-2 p-2 hover:bg-blue-800 rounded-lg transition flex items-center justify-center">
                     <i class="fas fa-bars text-xl"></i>
                 </button>
                 <div class="w-12 h-12 bg-white rounded-xl flex items-center justify-center shadow-inner text-blue-900">
@@ -98,7 +98,7 @@
                     <p id="headerDaerah" class="text-[10px] font-bold text-blue-300 uppercase tracking-widest mt-1">PPD ALOR GAJAH</p>
                 </div>
             </div>
-            <button onclick="kembaliKePortal()" class="bg-blue-800 hover:bg-blue-700 border border-blue-700 px-4 py-2 rounded-lg text-xs font-bold transition shadow flex items-center gap-2">
+            <button type="button" onclick="kembaliKePortal()" class="min-h-[44px] bg-blue-800 hover:bg-blue-700 border border-blue-700 px-4 py-2 rounded-lg text-xs font-bold transition shadow flex items-center gap-2">
                 <i class="fas fa-arrow-left"></i> <span class="hidden sm:inline">Kembali</span>
             </button>
         </div>
@@ -110,24 +110,23 @@
         <aside id="sidebar" class="w-64 bg-white shadow-xl flex-none h-full overflow-y-auto absolute md:relative z-30 transform -translate-x-full md:translate-x-0 transition-transform duration-300 border-r border-slate-200">
             <div class="p-4">
                 <nav class="space-y-1">
-                    <div onclick="switchTab('tab-maklumat', this)" class="nav-item active flex items-center px-4 py-3 text-gray-700 hover:bg-blue-50 rounded-lg group transition-colors">
+                    <div id="nav-maklumat" onclick="switchTab('tab-maklumat', this)" class="nav-item active min-h-[44px] flex items-center px-4 py-3 text-gray-700 hover:bg-blue-50 rounded-lg group transition-colors">
                         <i class="fas fa-school w-6 text-blue-600"></i>
                         <span class="text-sm font-bold">1. Maklumat Asas</span>
                     </div>
                     
                     <div class="pt-6 pb-2">
-                        <p class="px-4 text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 pb-2">2. Penilaian Kendiri</p>
+                        <p class="px-4 text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 pb-2">2. Pengurusan Digital Sekolah</p>
                     </div>
                     
-                    <div onclick="switchTab('tab-d1', this)" class="nav-item flex items-center px-4 py-2.5 text-slate-600 hover:bg-blue-50 rounded-lg ml-2 border-l-2 border-transparent hover:border-blue-300 transition"><span class="text-xs font-bold">a. Pengurusan</span></div>
-                    <div onclick="switchTab('tab-d2', this)" class="nav-item flex items-center px-4 py-2.5 text-slate-600 hover:bg-blue-50 rounded-lg ml-2 border-l-2 border-transparent hover:border-blue-300 transition"><span class="text-xs font-bold">b. Penggunaan DELIMa</span></div>
-                    <div onclick="switchTab('tab-d3', this)" class="nav-item flex items-center px-4 py-2.5 text-slate-600 hover:bg-blue-50 rounded-lg ml-2 border-l-2 border-transparent hover:border-blue-300 transition"><span class="text-xs font-bold">c. Program Pembudayaan</span></div>
-                    <div onclick="switchTab('tab-d4', this)" class="nav-item flex items-center px-4 py-2.5 text-slate-600 hover:bg-blue-50 rounded-lg ml-2 border-l-2 border-transparent hover:border-blue-300 transition"><span class="text-xs font-bold">d. Pengurusan DELIMa</span></div>
-                    <div onclick="switchTab('tab-d5', this)" class="nav-item flex items-center px-4 py-2.5 text-slate-600 hover:bg-blue-50 rounded-lg ml-2 border-l-2 border-transparent hover:border-blue-300 transition"><span class="text-xs font-bold">e. Pensijilan</span></div>
-                    <div onclick="switchTab('tab-d6', this)" class="nav-item flex items-center px-4 py-2.5 text-slate-600 hover:bg-blue-50 rounded-lg ml-2 border-l-2 border-transparent hover:border-blue-300 transition"><span class="text-xs font-bold">f. Keistimewaan Sekolah</span></div>
+                    <div id="nav-pds" onclick="switchTab('tab-pds', this)" class="nav-item min-h-[44px] flex items-center px-4 py-2.5 text-slate-700 hover:bg-blue-50 rounded-lg transition"><i class="fas fa-laptop-code w-6 text-emerald-600"></i><span class="text-xs font-bold">Pengurusan Digital Sekolah</span></div>
+                    <div onclick="jumpToSubSection('sec-penyelaras-ict')" class="nav-item min-h-[40px] flex items-center px-4 py-2 text-slate-500 hover:bg-blue-50 hover:text-blue-700 rounded-lg ml-4 border-l-2 border-slate-200 hover:border-blue-400 transition"><span class="text-[11px] font-semibold">i. Penyelaras ICT</span></div>
+                    <div onclick="jumpToSubSection('sec-admin-delima')" class="nav-item min-h-[40px] flex items-center px-4 py-2 text-slate-500 hover:bg-blue-50 hover:text-blue-700 rounded-lg ml-4 border-l-2 border-slate-200 hover:border-blue-400 transition"><span class="text-[11px] font-semibold">ii. Admin DELIMa</span></div>
+                    <div onclick="jumpToSubSection('sec-ppdm')" class="nav-item min-h-[40px] flex items-center px-4 py-2 text-slate-500 hover:bg-blue-50 hover:text-blue-700 rounded-lg ml-4 border-l-2 border-slate-200 hover:border-blue-400 transition"><span class="text-[11px] font-semibold">iii. Program Pemerkasaan Digital Murid (PPDM)</span></div>
+                    <div onclick="jumpToSubSection('sec-keistimewaan')" class="nav-item min-h-[40px] flex items-center px-4 py-2 text-slate-500 hover:bg-blue-50 hover:text-blue-700 rounded-lg ml-4 border-l-2 border-slate-200 hover:border-blue-400 transition"><span class="text-[11px] font-semibold">iv. Keistimewaan Sekolah &amp; Jaringan/Jalinan</span></div>
                     
                     <div class="pt-6 border-t border-slate-100 mt-4">
-                        <div onclick="switchTab('tab-analisis', this); updateAnalysisView();" class="nav-item flex items-center px-4 py-3 text-slate-700 hover:bg-blue-50 rounded-lg group transition-colors">
+                        <div id="nav-analisis" onclick="switchTab('tab-analisis', this); updateAnalysisView();" class="nav-item min-h-[44px] flex items-center px-4 py-3 text-slate-700 hover:bg-blue-50 rounded-lg group transition-colors">
                             <i class="fas fa-chart-pie w-6 text-emerald-600"></i>
                             <span class="text-sm font-bold">3. Semak & Selesai</span>
                         </div>
@@ -203,74 +202,52 @@
                         </div>
                     </section>
                     <div class="flex justify-end">
-                        <button type="button" onclick="switchTab('tab-d1', document.querySelectorAll('.nav-item')[1])" class="bg-slate-800 text-white px-6 py-3 rounded-xl font-bold text-sm hover:bg-slate-900 transition flex items-center gap-2 shadow-md">Seterusnya <i class="fas fa-arrow-right"></i></button>
-                    </div>
-                </div>
-
-                <!-- Dimensi 1 - 6 (Rubrik Generik Akan Diisi Oleh JS) -->
-                <div id="tab-d1" class="tab-content hidden-section">
-                    <section class="bg-white p-6 md:p-8 rounded-3xl shadow-sm border border-slate-200 border-l-8 border-l-emerald-500 mb-6">
-                        <h4 class="text-lg font-black text-slate-800 mb-6 border-b border-slate-100 pb-3 uppercase tracking-tight">a. Pengurusan Dasar & Perancangan</h4>
-                        <div id="container-d1" class="grid gap-3"></div>
-                    </section>
-                    <div class="flex justify-between">
-                        <button type="button" onclick="switchTab('tab-maklumat', document.querySelectorAll('.nav-item')[0])" class="bg-white border-2 border-slate-200 text-slate-600 px-6 py-3 rounded-xl font-bold text-sm hover:bg-slate-50 transition"><i class="fas fa-arrow-left"></i></button>
-                        <button type="button" onclick="switchTab('tab-d2', document.querySelectorAll('.nav-item')[2])" class="bg-slate-800 text-white px-6 py-3 rounded-xl font-bold text-sm hover:bg-slate-900 transition flex items-center gap-2 shadow-md">Seterusnya <i class="fas fa-arrow-right"></i></button>
+                        <button type="button" onclick="switchTab('tab-pds', document.getElementById('nav-pds'))" class="min-h-[44px] bg-slate-800 text-white px-6 py-3 rounded-xl font-bold text-sm hover:bg-slate-900 transition flex items-center gap-2 shadow-md">Seterusnya <i class="fas fa-arrow-right"></i></button>
                     </div>
                 </div>
                 
-                <div id="tab-d2" class="tab-content hidden-section">
-                    <section class="bg-white p-6 md:p-8 rounded-3xl shadow-sm border border-slate-200 border-l-8 border-l-purple-500 mb-6">
-                        <h4 class="text-lg font-black text-slate-800 mb-6 border-b border-slate-100 pb-3 uppercase tracking-tight">b. Penggunaan DELIMa</h4>
-                        <div id="container-d2" class="grid gap-3"></div>
-                    </section>
-                    <div class="flex justify-between">
-                        <button type="button" onclick="switchTab('tab-d1', document.querySelectorAll('.nav-item')[1])" class="bg-white border-2 border-slate-200 text-slate-600 px-6 py-3 rounded-xl font-bold text-sm hover:bg-slate-50 transition"><i class="fas fa-arrow-left"></i></button>
-                        <button type="button" onclick="switchTab('tab-d3', document.querySelectorAll('.nav-item')[3])" class="bg-slate-800 text-white px-6 py-3 rounded-xl font-bold text-sm hover:bg-slate-900 transition flex items-center gap-2 shadow-md">Seterusnya <i class="fas fa-arrow-right"></i></button>
+                <div id="tab-pds" class="tab-content hidden-section space-y-6">
+                    <div class="bg-gradient-to-r from-emerald-800 to-teal-900 text-white p-6 md:p-7 rounded-3xl shadow-md">
+                        <span class="inline-block bg-white/15 text-emerald-100 text-[10px] font-black px-3 py-1 rounded-lg uppercase tracking-widest mb-2">BAHAGIAN 2</span>
+                        <h3 class="text-xl md:text-2xl font-black uppercase tracking-tight">Pengurusan Digital Sekolah</h3>
+                        <p class="text-xs text-emerald-100 mt-1 font-medium">Lengkapkan penilaian bagi keempat-empat komponen di bawah. Rumusan skor akan dipaparkan pada carta spiderweb di bahagian Semak &amp; Selesai.</p>
                     </div>
-                </div>
 
-                <div id="tab-d3" class="tab-content hidden-section">
-                    <section class="bg-white p-6 md:p-8 rounded-3xl shadow-sm border border-slate-200 border-l-8 border-l-amber-500 mb-6">
-                        <h4 class="text-lg font-black text-slate-800 mb-6 border-b border-slate-100 pb-3 uppercase tracking-tight">c. Program Pembudayaan Digital</h4>
-                        <div id="container-d3" class="grid gap-3"></div>
+                    <section id="sec-penyelaras-ict" class="bg-white p-6 md:p-8 rounded-3xl shadow-sm border border-slate-200 border-l-8 border-l-emerald-500">
+                        <h4 class="text-lg font-black text-slate-800 mb-6 border-b border-slate-100 pb-3 uppercase tracking-tight flex items-center gap-2">
+                            <span class="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 text-xs font-black inline-flex items-center justify-center">1</span>
+                            Penyelaras ICT
+                        </h4>
+                        <div id="container-penyelaras-ict" class="grid gap-3"></div>
                     </section>
-                    <div class="flex justify-between">
-                        <button type="button" onclick="switchTab('tab-d2', document.querySelectorAll('.nav-item')[2])" class="bg-white border-2 border-slate-200 text-slate-600 px-6 py-3 rounded-xl font-bold text-sm hover:bg-slate-50 transition"><i class="fas fa-arrow-left"></i></button>
-                        <button type="button" onclick="switchTab('tab-d4', document.querySelectorAll('.nav-item')[4])" class="bg-slate-800 text-white px-6 py-3 rounded-xl font-bold text-sm hover:bg-slate-900 transition flex items-center gap-2 shadow-md">Seterusnya <i class="fas fa-arrow-right"></i></button>
-                    </div>
-                </div>
 
-                <div id="tab-d4" class="tab-content hidden-section">
-                    <section class="bg-white p-6 md:p-8 rounded-3xl shadow-sm border border-slate-200 border-l-8 border-l-red-500 mb-6">
-                        <h4 class="text-lg font-black text-slate-800 mb-6 border-b border-slate-100 pb-3 uppercase tracking-tight">d. Pengurusan Melalui DELIMa</h4>
-                        <div id="container-d4" class="grid gap-3"></div>
+                    <section id="sec-admin-delima" class="bg-white p-6 md:p-8 rounded-3xl shadow-sm border border-slate-200 border-l-8 border-l-blue-500">
+                        <h4 class="text-lg font-black text-slate-800 mb-6 border-b border-slate-100 pb-3 uppercase tracking-tight flex items-center gap-2">
+                            <span class="w-7 h-7 rounded-lg bg-blue-100 text-blue-700 text-xs font-black inline-flex items-center justify-center">2</span>
+                            Admin DELIMa
+                        </h4>
+                        <div id="container-admin-delima" class="grid gap-3"></div>
                     </section>
-                    <div class="flex justify-between">
-                        <button type="button" onclick="switchTab('tab-d3', document.querySelectorAll('.nav-item')[3])" class="bg-white border-2 border-slate-200 text-slate-600 px-6 py-3 rounded-xl font-bold text-sm hover:bg-slate-50 transition"><i class="fas fa-arrow-left"></i></button>
-                        <button type="button" onclick="switchTab('tab-d5', document.querySelectorAll('.nav-item')[5])" class="bg-slate-800 text-white px-6 py-3 rounded-xl font-bold text-sm hover:bg-slate-900 transition flex items-center gap-2 shadow-md">Seterusnya <i class="fas fa-arrow-right"></i></button>
-                    </div>
-                </div>
 
-                <div id="tab-d5" class="tab-content hidden-section">
-                    <section class="bg-white p-6 md:p-8 rounded-3xl shadow-sm border border-slate-200 border-l-8 border-l-indigo-500 mb-6">
-                        <h4 class="text-lg font-black text-slate-800 mb-6 border-b border-slate-100 pb-3 uppercase tracking-tight">e. Pensijilan Profesional Digital</h4>
-                        <div id="container-d5" class="grid gap-3"></div>
+                    <section id="sec-ppdm" class="bg-white p-6 md:p-8 rounded-3xl shadow-sm border border-slate-200 border-l-8 border-l-amber-500">
+                        <h4 class="text-lg font-black text-slate-800 mb-6 border-b border-slate-100 pb-3 uppercase tracking-tight flex items-center gap-2">
+                            <span class="w-7 h-7 rounded-lg bg-amber-100 text-amber-700 text-xs font-black inline-flex items-center justify-center">3</span>
+                            Program Pemerkasaan Digital Murid (PPDM)
+                        </h4>
+                        <div id="container-ppdm" class="grid gap-4"></div>
                     </section>
-                    <div class="flex justify-between">
-                        <button type="button" onclick="switchTab('tab-d4', document.querySelectorAll('.nav-item')[4])" class="bg-white border-2 border-slate-200 text-slate-600 px-6 py-3 rounded-xl font-bold text-sm hover:bg-slate-50 transition"><i class="fas fa-arrow-left"></i></button>
-                        <button type="button" onclick="switchTab('tab-d6', document.querySelectorAll('.nav-item')[6])" class="bg-slate-800 text-white px-6 py-3 rounded-xl font-bold text-sm hover:bg-slate-900 transition flex items-center gap-2 shadow-md">Seterusnya <i class="fas fa-arrow-right"></i></button>
-                    </div>
-                </div>
 
-                <div id="tab-d6" class="tab-content hidden-section">
-                    <section class="bg-white p-6 md:p-8 rounded-3xl shadow-sm border border-slate-200 border-l-8 border-l-pink-500 mb-6">
-                        <h4 class="text-lg font-black text-slate-800 mb-6 border-b border-slate-100 pb-3 uppercase tracking-tight">f. Keistimewaan Sekolah (Bintang)</h4>
-                        <div id="container-d6" class="grid gap-3"></div>
+                    <section id="sec-keistimewaan" class="bg-white p-6 md:p-8 rounded-3xl shadow-sm border border-slate-200 border-l-8 border-l-purple-500">
+                        <h4 class="text-lg font-black text-slate-800 mb-6 border-b border-slate-100 pb-3 uppercase tracking-tight flex items-center gap-2">
+                            <span class="w-7 h-7 rounded-lg bg-purple-100 text-purple-700 text-xs font-black inline-flex items-center justify-center">4</span>
+                            Keistimewaan Sekolah / Jaringan &amp; Jalinan
+                        </h4>
+                        <div id="container-keistimewaan" class="grid gap-4"></div>
                     </section>
-                    <div class="flex justify-between">
-                        <button type="button" onclick="switchTab('tab-d5', document.querySelectorAll('.nav-item')[5])" class="bg-white border-2 border-slate-200 text-slate-600 px-6 py-3 rounded-xl font-bold text-sm hover:bg-slate-50 transition"><i class="fas fa-arrow-left"></i></button>
-                        <button type="button" onclick="switchTab('tab-analisis', document.querySelectorAll('.nav-item')[7]); updateAnalysisView();" class="bg-emerald-600 text-white px-6 py-3 rounded-xl font-bold text-sm hover:bg-emerald-700 transition flex items-center gap-2 shadow-lg shadow-emerald-600/30">Semak Analisis <i class="fas fa-chart-pie"></i></button>
+
+                    <div class="flex justify-between pt-2">
+                        <button type="button" onclick="switchTab('tab-maklumat', document.getElementById('nav-maklumat'))" class="min-h-[44px] bg-white border-2 border-slate-200 text-slate-600 px-6 py-3 rounded-xl font-bold text-sm hover:bg-slate-50 transition flex items-center gap-2"><i class="fas fa-arrow-left"></i> Sebelum</button>
+                        <button type="button" onclick="switchTab('tab-analisis', document.getElementById('nav-analisis')); updateAnalysisView();" class="min-h-[44px] bg-emerald-600 text-white px-6 py-3 rounded-xl font-bold text-sm hover:bg-emerald-700 transition flex items-center gap-2 shadow-lg shadow-emerald-600/30">Semak &amp; Selesai <i class="fas fa-chart-pie"></i></button>
                     </div>
                 </div>
 
@@ -280,19 +257,15 @@
                         
                         <h3 class="text-xl font-black text-slate-800 mb-6 flex items-center border-b border-slate-100 pb-4 uppercase tracking-tight relative z-10">
                             <span class="bg-amber-100 text-amber-800 text-xs font-black mr-3 px-3 py-1 rounded-lg">BAHAGIAN 3</span>
-                            Analisis Kendiri & Laporan
+                            Rumusan Pengurusan Digital Sekolah
                         </h3>
                         
-                        <div class="flex flex-col md:flex-row justify-between items-center mb-8 bg-slate-900 p-6 rounded-2xl relative z-10 shadow-inner">
-                            <div class="text-center md:text-left mb-6 md:mb-0 w-full md:w-1/3">
-                                <p class="text-slate-400 text-xs font-black uppercase tracking-widest mb-1">Skor Diperoleh</p>
-                                <h2 class="text-4xl md:text-5xl font-black text-white" id="displayScore">0 / 120</h2>
-                            </div>
-                            <div class="text-center md:text-left mb-6 md:mb-0 w-full md:w-1/3 border-t md:border-t-0 md:border-l border-slate-700 pt-4 md:pt-0 md:pl-8">
+                        <div class="flex flex-col md:flex-row justify-between items-center mb-8 bg-slate-900 p-6 rounded-2xl relative z-10 shadow-inner gap-4">
+                            <div class="text-center md:text-left w-full md:w-1/2">
                                 <p class="text-slate-400 text-xs font-black uppercase tracking-widest mb-1">Pencapaian</p>
                                 <h2 class="text-4xl md:text-5xl font-black text-emerald-400" id="displayPercent">0%</h2>
                             </div>
-                            <div class="text-center md:text-right w-full md:w-1/3 border-t md:border-t-0 md:border-l border-slate-700 pt-4 md:pt-0">
+                            <div class="text-center md:text-right w-full md:w-1/2 border-t md:border-t-0 md:border-l border-slate-700 pt-4 md:pt-0">
                                 <p class="text-slate-400 text-xs font-black uppercase tracking-widest mb-2">Penarafan Digital</p>
                                 <div id="displayRating" class="text-3xl text-amber-400 drop-shadow-md">
                                     <i class="far fa-star"></i><i class="far fa-star"></i><i class="far fa-star"></i><i class="far fa-star"></i><i class="far fa-star"></i>
@@ -301,21 +274,21 @@
                         </div>
                         
                         <div class="mb-10 p-6 bg-slate-50 rounded-2xl border border-slate-200">
-                            <h4 class="font-black text-slate-600 mb-6 text-center uppercase tracking-widest text-xs">Taburan Analisis Kekuatan Dimensi (Radar)</h4>
+                            <h4 class="font-black text-slate-600 mb-2 text-center uppercase tracking-widest text-xs">Rumusan Carta Spiderweb Pengurusan Digital Sekolah</h4>
+                            <p class="text-[11px] text-slate-500 text-center mb-6">Perbandingan pencapaian mengikut 4 komponen utama (Penyelaras ICT, Admin DELIMa, PPDM, dan Keistimewaan Sekolah).</p>
                             <div class="w-full max-w-md mx-auto aspect-square">
                                 <canvas id="radarChart"></canvas>
                             </div>
                         </div>
                         
                         <div class="mb-10">
-                            <h4 class="font-black text-slate-800 mb-4 uppercase tracking-tight border-l-4 border-slate-800 pl-3">Perincian Skor Penilaian Kendiri</h4>
+                            <h4 class="font-black text-slate-800 mb-4 uppercase tracking-tight border-l-4 border-slate-800 pl-3">Semakan Rekod Pengurusan Digital Sekolah</h4>
                             <div class="overflow-x-auto rounded-xl border border-slate-200 shadow-sm">
                                 <table class="w-full text-sm text-left">
                                     <thead class="text-[10px] text-slate-500 uppercase bg-slate-100 font-black tracking-widest border-b border-slate-200">
                                         <tr>
-                                            <th class="px-6 py-4 border-r border-slate-200 w-3/5">Indikator Item</th>
-                                            <th class="px-6 py-4 border-r border-slate-200 text-center w-1/5">Skor (1-4)</th>
-                                            <th class="px-6 py-4 text-center w-1/5">Tahap Status</th>
+                                            <th class="px-6 py-4 border-r border-slate-200 w-3/5">Sub-Tajuk &amp; Indikator</th>
+                                            <th class="px-6 py-4 text-center w-2/5">Pilihan / Status Direkodkan</th>
                                         </tr>
                                     </thead>
                                     <tbody id="analysisTableBody" class="divide-y divide-slate-100 bg-white text-xs font-semibold text-slate-700"></tbody>
@@ -323,12 +296,11 @@
                             </div>
                         </div>
                         
-                        <!-- BUTANG TINDAKAN (Auto-Save Edition) -->
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-5 relative z-10">
-                            <button type="button" onclick="generatePDF()" class="w-full bg-slate-800 text-white font-black py-5 rounded-2xl hover:bg-slate-900 transition shadow-xl flex justify-center items-center gap-3 uppercase tracking-widest text-xs transform active:scale-95">
+                            <button type="button" onclick="generatePDF()" class="min-h-[44px] w-full bg-slate-800 text-white font-black py-5 rounded-2xl hover:bg-slate-900 transition shadow-xl flex justify-center items-center gap-3 uppercase tracking-widest text-xs transform active:scale-95">
                                 <i class="fas fa-file-pdf text-red-400 text-lg"></i> Eksport PDF Laporan
                             </button>
-                            <button type="button" onclick="submitForm()" id="submitBtn" class="w-full bg-emerald-600 text-white font-black py-5 rounded-2xl hover:bg-emerald-700 transition shadow-xl shadow-emerald-500/30 flex justify-center items-center gap-3 uppercase tracking-widest text-xs transform active:scale-95">
+                            <button type="button" onclick="submitForm()" id="submitBtn" class="min-h-[44px] w-full bg-emerald-600 text-white font-black py-5 rounded-2xl hover:bg-emerald-700 transition shadow-xl shadow-emerald-500/30 flex justify-center items-center gap-3 uppercase tracking-widest text-xs transform active:scale-95">
                                 <span id="btnText">Selesai & Keluar</span>
                                 <i class="fas fa-check-circle text-emerald-200 text-lg" id="btnIcon"></i>
                             </button>
@@ -344,7 +316,7 @@
         <div class="pdf-header">
             <img src="../../icoppdag.png" style="height: 60px; margin-bottom: 10px; display: block; margin-left: auto; margin-right: auto;">
             <h3 id="pdf-header-daerah" style="font-size: 14px; font-weight: bold; margin: 0; padding: 0;">PEJABAT PENDIDIKAN DAERAH</h3>
-            <h2 style="font-size: 18px; font-weight: bold; margin: 5px 0 0 0; padding: 0;">LAPORAN PENATARAN SEKOLAH DIGITAL</h2>
+            <h2 style="font-size: 18px; font-weight: bold; margin: 5px 0 0 0; padding: 0;">LAPORAN PENGURUSAN DIGITAL SEKOLAH</h2>
         </div>
         <div style="margin-bottom: 20px; font-size: 14px;">
             <p style="margin: 2px 0;"><strong>Nama Sekolah:</strong> <span id="pdf-namaSekolah"></span></p>
@@ -353,20 +325,20 @@
         </div>
         <div style="margin-bottom: 20px; border: 1px solid #000; padding: 15px; background-color: #f9fafb;">
             <h4 style="margin-top: 0; border-bottom: 1px solid #ccc; padding-bottom: 5px;">RUMUSAN KEPUTUSAN KESELURUHAN</h4>
-            <p style="margin: 5px 0; font-size: 14px;">Jumlah Skor Terkumpul: <strong id="pdf-skor" style="font-size: 16px;"></strong> / 120</p>
+            <p style="margin: 5px 0; font-size: 14px;">Jumlah Skor Terkumpul: <strong id="pdf-skor" style="font-size: 16px;"></strong></p>
             <p style="margin: 5px 0; font-size: 14px;">Peratus Pencapaian: <strong id="pdf-peratus"></strong></p>
             <p style="margin: 5px 0; font-size: 14px;">Taraf Penarafan Digital: <strong id="pdf-penarafan"></strong></p>
         </div>
         <div style="text-align: center; margin-bottom: 20px;">
-            <h4 style="margin-bottom: 10px;">CARTA KEKUATAN DIMENSI</h4>
+            <h4 style="margin-bottom: 10px;">CARTA SPIDERWEB PENGURUSAN DIGITAL SEKOLAH</h4>
             <img id="pdf-chart-img" style="max-width: 450px; border: 1px solid #eee; padding: 10px;">
         </div>
-        <h4 style="margin-bottom: 10px;">PERINCIAN SKOR PENILAIAN KENDIRI</h4>
+        <h4 style="margin-bottom: 10px;">PERINCIAN REKOD PENGURUSAN DIGITAL SEKOLAH</h4>
         <table class="pdf-table">
             <thead>
                 <tr>
-                    <th>Dimensi / Item Rubrik (1-4)</th>
-                    <th width="15%" style="text-align: center;">Skor Diperoleh</th>
+                    <th>Sub-Tajuk &amp; Indikator</th>
+                    <th width="35%" style="text-align: center;">Pilihan / Status Direkodkan</th>
                 </tr>
             </thead>
             <tbody id="pdf-table-body"></tbody>
@@ -388,16 +360,26 @@
         </div>
     </div>
 
-    <!-- Integrasi Skrip Logik Utama -->
     <script type="module" src="../../js/core/db.js"></script>
     <script type="module" src="../../js/services/school.service.js"></script>
-    <script type="module" src="../../js/services/penataran.service.js"></script>
-    <script type="module" src="script.js?v=2026.2"></script>
+    <script type="module" src="../../js/services/penataran.service.js?v=2026.3"></script>
+    <script type="module" src="script.js?v=2026.3"></script>
 
-    <!-- UI Interaction Helper -->
     <script>
         function kembaliKePortal() {
             window.location.href = '../../user.html';
+        }
+
+        function jumpToSubSection(sectionId) {
+            const pdsTab = document.getElementById('tab-pds');
+            const pdsNav = document.getElementById('nav-pds');
+            if (pdsTab && pdsTab.classList.contains('hidden-section') && typeof window.switchTab === 'function') {
+                window.switchTab('tab-pds', pdsNav);
+            }
+            const targetEl = document.getElementById(sectionId);
+            if (targetEl) {
+                targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
         }
         
         document.getElementById('mobileMenuBtn').addEventListener('click', () => {

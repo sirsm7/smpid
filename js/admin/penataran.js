@@ -2,7 +2,7 @@ import { envReady } from "../config/config.js";
 import { APP_CONFIG } from "../config/app.config.js";
 import { initDatabaseClient } from "../core/db.js";
 import { RealtimeManager } from "../core/realtime.js";
-import { PenataranService } from "../services/penataran.service.js";
+import { PenataranService, PENATARAN_SCHEMA_VERSION } from "../services/penataran.service.js";
 import { toggleLoading } from "../core/helpers.js";
 
 let masterPenataranList = [];
@@ -404,10 +404,13 @@ function renderJadualPenataran() {
     tdSchool.appendChild(schoolDiv);
     tdSchool.appendChild(metaRow);
 
+    const dimensiObj = item.skor_dimensi || {};
+    const skorMaksimum = Number(dimensiObj.skor_maksimum) || 54;
+
     const tdSkor = document.createElement("td");
     tdSkor.className =
-      "px-6 py-5 text-center bg-sky-50/20 align-middle font-black text-sky-700 text-lg";
-    tdSkor.textContent = String(item.jumlah_skor ?? 0);
+      "px-6 py-5 text-center bg-sky-50/20 align-middle font-black text-sky-700 text-base whitespace-nowrap";
+    tdSkor.textContent = `${item.jumlah_skor ?? 0} / ${skorMaksimum}`;
 
     const tdPeratus = document.createElement("td");
     tdPeratus.className =
@@ -436,6 +439,19 @@ function renderJadualPenataran() {
     const tdAction = document.createElement("td");
     tdAction.className = "px-6 py-5 text-center align-middle";
 
+    const actionWrap = document.createElement("div");
+    actionWrap.className = "inline-flex items-center justify-center gap-1.5";
+
+    const viewBtn = document.createElement("button");
+    viewBtn.type = "button";
+    viewBtn.className =
+      "min-w-[44px] min-h-[44px] p-2.5 bg-white border border-slate-200 rounded-xl text-slate-500 hover:bg-sky-600 hover:text-white hover:border-sky-600 transition-all shadow-sm group-hover:shadow-md inline-flex items-center justify-center";
+    viewBtn.title = "Semak Butiran Pengurusan Digital Sekolah";
+    viewBtn.appendChild(createIcon("fas fa-eye"));
+    viewBtn.addEventListener("click", () => {
+      window.paparButiranPenataran(item.kod_sekolah);
+    });
+
     const delBtn = document.createElement("button");
     delBtn.type = "button";
     delBtn.className =
@@ -445,7 +461,10 @@ function renderJadualPenataran() {
     delBtn.addEventListener("click", () => {
       window.padamRekodPenataran(item.kod_sekolah);
     });
-    tdAction.appendChild(delBtn);
+
+    actionWrap.appendChild(viewBtn);
+    actionWrap.appendChild(delBtn);
+    tdAction.appendChild(actionWrap);
 
     tr.appendChild(tdBil);
     tr.appendChild(tdKod);
@@ -496,6 +515,186 @@ function renderJadualPenataran() {
 
   tbody.appendChild(fragment);
 }
+
+function buildDetailItemList(jawapan, certStats) {
+  const dcsMap = {
+    BEGINNER_NOVICE: "Beginner Novice",
+    INTERMEDIATE_ADVANCED: "Intermediate Advanced",
+    INNOVATOR: "Innovator"
+  };
+  const lamanMap = {
+    TIADA: "TIADA",
+    ADA: "ADA",
+    ADA_DELIMA: "ADA dan dimasukkan pautan ke bahagian Ruang Sekolah di Portal DELIMa 3.0",
+    ADA_DELIMA_INTERAKTIF:
+      "ADA, dimasukkan pautan ke bahagian Ruang Sekolah di Portal DELIMa 3.0, interaktif dan digunakan oleh warga sekolah secara konsisten"
+  };
+  const inovasiMap = {
+    TIADA: "TIADA",
+    NEGERI: "Peringkat Negeri",
+    KEBANGSAAN: "Peringkat Kebangsaan",
+    ANTARABANGSA: "Peringkat Antarabangsa"
+  };
+
+  const items = [
+    ["Penyelaras ICT — Jawatankuasa", jawapan.ict_jawatankuasa || "-"],
+    ["Penyelaras ICT — Mesyuarat Jawatankuasa", jawapan.ict_mesyuarat || "-"],
+    ["Penyelaras ICT — Carta Organisasi", jawapan.ict_carta || "-"],
+    ["Penyelaras ICT — Perancangan Tahunan", jawapan.ict_perancangan || "-"],
+    ["Penyelaras ICT — MyPortfolio", jawapan.ict_myportfolio || "-"],
+    ["Admin DELIMa — Jawatankuasa", jawapan.delima_jawatankuasa || "-"],
+    ["Admin DELIMa — Mesyuarat Jawatankuasa", jawapan.delima_mesyuarat || "-"],
+    ["Admin DELIMa — Carta Organisasi", jawapan.delima_carta || "-"],
+    ["Admin DELIMa — Perancangan Tahunan", jawapan.delima_perancangan || "-"],
+    ["Admin DELIMa — MyPortfolio", jawapan.delima_myportfolio || "-"],
+    [
+      "PPDM — Bilangan Penyertaan Tahun Sebelum",
+      jawapan.ppdm_bil_penyertaan !== undefined ? String(jawapan.ppdm_bil_penyertaan) : "-"
+    ],
+    [
+      "PPDM — Pencapaian Tahun Sebelum (Negeri / Kebangsaan / Antarabangsa)",
+      `Negeri: ${jawapan.ppdm_pencapaian_negeri ?? 0} | Kebangsaan: ${jawapan.ppdm_pencapaian_kebangsaan ?? 0} | Antarabangsa: ${jawapan.ppdm_pencapaian_antarabangsa ?? 0}`
+    ],
+    [
+      "PPDM — Penyertaan BUKAN PPDM Tahun Sebelum",
+      jawapan.bukan_ppdm_status === "ADA"
+        ? `ADA (Negeri: ${jawapan.bukan_ppdm_negeri ?? 0} | Kebangsaan: ${jawapan.bukan_ppdm_kebangsaan ?? 0} | Antarabangsa: ${jawapan.bukan_ppdm_antarabangsa ?? 0})`
+        : jawapan.bukan_ppdm_status || "-"
+    ],
+    [
+      "PPDM — Digital Competency Score (DCS) Tahun Sebelum",
+      dcsMap[jawapan.dcs_tahun_sebelum] || "-"
+    ],
+    [
+      "PPDM — Pensijilan Guru Tahun Sebelum",
+      certStats && !certStats.blocked
+        ? `Median ${Number(certStats.medianPercent || 0).toFixed(2)}% (${certStats.bilGuru || 0} guru)`
+        : "Bilangan Guru = 0 (Tiada Kiraan)"
+    ],
+    [
+      "Keistimewaan — Pembinaan Laman Rasmi Sekolah",
+      lamanMap[jawapan.laman_rasmi_sekolah] || "-"
+    ],
+    [
+      "Keistimewaan — Pertandingan Inovasi Digital Pendidikan",
+      inovasiMap[jawapan.inovasi_digital_pendidikan] || "-"
+    ],
+    [
+      "Keistimewaan — Anugerah Pendigitalan BSTP / SSTP (Tahun Semasa)",
+      jawapan.anugerah_bstp_sstp || "-"
+    ]
+  ];
+
+  return items;
+}
+
+window.paparButiranPenataran = function (kod) {
+  const item = masterPenataranList.find((r) => r.kod_sekolah === kod);
+  if (!item) {
+    return;
+  }
+
+  const dimensi = item.skor_dimensi || {};
+  const komponen = dimensi.komponen || {};
+  const jawapan = dimensi.jawapan || {};
+  const certStats = dimensi.pensijilan_guru || {};
+  const skorMaksimum = Number(dimensi.skor_maksimum) || 54;
+
+  const wrapper = document.createElement("div");
+  wrapper.className = "text-left space-y-4 max-h-[65vh] overflow-y-auto pr-1";
+
+  const summaryGrid = document.createElement("div");
+  summaryGrid.className = "grid grid-cols-2 sm:grid-cols-4 gap-2.5";
+
+  const componentCards = [
+    {
+      label: "Penyelaras ICT",
+      val: `${komponen.penyelaras_ict ? komponen.penyelaras_ict.skor ?? 0 : 0} / 15`
+    },
+    {
+      label: "Admin DELIMa",
+      val: `${komponen.admin_delima ? komponen.admin_delima.skor ?? 0 : 0} / 15`
+    },
+    {
+      label: "PPDM",
+      val: `${komponen.ppdm ? komponen.ppdm.skor ?? 0 : 0} / 15`
+    },
+    {
+      label: "Keistimewaan",
+      val: `${komponen.keistimewaan ? komponen.keistimewaan.skor ?? 0 : 0} / 9`
+    }
+  ];
+
+  componentCards.forEach((c) => {
+    const card = document.createElement("div");
+    card.className = "p-3 rounded-xl bg-slate-50 border border-slate-200 text-center";
+    const lbl = document.createElement("div");
+    lbl.className = "text-[10px] font-black text-slate-400 uppercase";
+    lbl.textContent = c.label;
+    const val = document.createElement("div");
+    val.className = "text-base font-black text-sky-700 mt-0.5";
+    val.textContent = c.val;
+    card.appendChild(lbl);
+    card.appendChild(val);
+    summaryGrid.appendChild(card);
+  });
+  wrapper.appendChild(summaryGrid);
+
+  const metaInfo = document.createElement("div");
+  metaInfo.className =
+    "p-3 rounded-xl bg-sky-50 border border-sky-200 text-xs font-bold text-sky-900 flex flex-wrap justify-between gap-2";
+  const leftMeta = document.createElement("span");
+  leftMeta.textContent = `Guru: ${item.bil_guru ?? 0} | Murid: ${item.bil_murid ?? 0}`;
+  const rightMeta = document.createElement("span");
+  rightMeta.textContent = `Jumlah: ${item.jumlah_skor ?? 0} / ${skorMaksimum} (${item.peratus || "0%"}) • Versi: ${item.schema_versi || dimensi.versi || PENATARAN_SCHEMA_VERSION}`;
+  metaInfo.appendChild(leftMeta);
+  metaInfo.appendChild(rightMeta);
+  wrapper.appendChild(metaInfo);
+
+  const tableWrap = document.createElement("div");
+  tableWrap.className = "overflow-x-auto rounded-xl border border-slate-200";
+  const table = document.createElement("table");
+  table.className = "w-full text-xs text-left";
+
+  const thead = document.createElement("thead");
+  thead.className = "bg-slate-100 text-[10px] font-black uppercase text-slate-500 border-b border-slate-200";
+  const headTr = document.createElement("tr");
+  ["Indikator Pengurusan Digital Sekolah", "Rekod Sekolah"].forEach((h, i) => {
+    const th = document.createElement("th");
+    th.className = i === 0 ? "px-3 py-2.5" : "px-3 py-2.5 text-right";
+    th.textContent = h;
+    headTr.appendChild(th);
+  });
+  thead.appendChild(headTr);
+  table.appendChild(thead);
+
+  const tbody = document.createElement("tbody");
+  tbody.className = "divide-y divide-slate-100";
+  buildDetailItemList(jawapan, certStats).forEach(([title, answer]) => {
+    const tr = document.createElement("tr");
+    const td1 = document.createElement("td");
+    td1.className = "px-3 py-2 font-semibold text-slate-700";
+    td1.textContent = title;
+    const td2 = document.createElement("td");
+    td2.className = "px-3 py-2 font-bold text-slate-900 text-right";
+    td2.textContent = answer;
+    tr.appendChild(td1);
+    tr.appendChild(td2);
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody);
+  tableWrap.appendChild(table);
+  wrapper.appendChild(tableWrap);
+
+  showAlert({
+    title: `${item.nama_sekolah || item.kod_sekolah} (${item.kod_sekolah})`,
+    html: wrapper,
+    width: "760px",
+    confirmButtonText: "Tutup",
+    confirmButtonColor: "#0284c7",
+    customClass: { popup: "rounded-3xl" }
+  });
+};
 
 window.padamRekodPenataran = async function (kod) {
   if (deleteBusy || !kod) {
@@ -556,7 +755,7 @@ window.eksportPenataranCSV = function () {
   }
 
   let csvContent =
-    "BIL,KOD SEKOLAH,NAMA SEKOLAH,DAERAH,TARIKH SERAHAN,JUMLAH SKOR,PERATUS,PENARAFAN BINTANG,SKOR DIMENSI 1,SKOR DIMENSI 2,SKOR DIMENSI 3,SKOR DIMENSI 4,SKOR DIMENSI 5,SKOR DIMENSI 6\n";
+    "BIL,KOD SEKOLAH,NAMA SEKOLAH,DAERAH,BIL GURU,BIL MURID,TARIKH SERAHAN,SKOR PENYELARAS ICT (MAX 15),SKOR ADMIN DELIMA (MAX 15),SKOR PPDM (MAX 15),SKOR KEISTIMEWAAN SEKOLAH (MAX 9),MEDIAN PENSIJILAN GURU (%),JUMLAH SKOR (MAX 54),PERATUS,PENARAFAN BINTANG\n";
 
   const senaraiKodPPD = APP_CONFIG.PPD_MAPPING
     ? Object.keys(APP_CONFIG.PPD_MAPPING)
@@ -574,22 +773,32 @@ window.eksportPenataranCSV = function () {
     const cleanNama = `"${String(displayNama).replace(/"/g, '""')}"`;
     const tarikh = s.updated_at ? new Date(s.updated_at).toLocaleDateString("ms-MY") : "-";
     const dimensi = s.skor_dimensi || {};
+    const komponen = dimensi.komponen || {};
+    const skorIct = komponen.penyelaras_ict ? (komponen.penyelaras_ict.skor ?? 0) : 0;
+    const skorDelima = komponen.admin_delima ? (komponen.admin_delima.skor ?? 0) : 0;
+    const skorPpdm = komponen.ppdm ? (komponen.ppdm.skor ?? 0) : 0;
+    const skorKeistimewaan = komponen.keistimewaan ? (komponen.keistimewaan.skor ?? 0) : 0;
+    const certStats = dimensi.pensijilan_guru || {};
+    const medianCert = certStats.blocked
+      ? "0 (BIL GURU = 0)"
+      : (certStats.medianPercent ?? 0);
 
     const row = [
       index + 1,
       s.kod_sekolah || "",
       cleanNama,
       s.daerah || "",
+      s.bil_guru ?? 0,
+      s.bil_murid ?? 0,
       tarikh,
+      skorIct,
+      skorDelima,
+      skorPpdm,
+      skorKeistimewaan,
+      `"${String(medianCert).replace(/"/g, '""')}"`,
       s.jumlah_skor ?? 0,
       s.peratus ?? 0,
-      String(s.penarafan || "").replace(/,/g, ""),
-      dimensi.d1 || 0,
-      dimensi.d2 || 0,
-      dimensi.d3 || 0,
-      dimensi.d4 || 0,
-      dimensi.d5 || 0,
-      dimensi.d6 || 0
+      String(s.penarafan || "").replace(/,/g, "")
     ];
     csvContent += row.join(",") + "\n";
   });

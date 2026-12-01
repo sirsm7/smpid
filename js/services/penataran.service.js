@@ -4,9 +4,39 @@
  * Dipertingkatkan untuk menyokong operasi penyimpanan auto (Auto-Save) berterusan.
  */
 
-import { getDatabaseClient } from '../core/db.js';
+import { envReady } from '../config/config.js';
+import { initDatabaseClient, getDatabaseClient } from '../core/db.js';
 
-const db = getDatabaseClient();
+export const PENATARAN_SCHEMA_VERSION = '2026.2-pds';
+
+export const TARGET_GURU_CERTIFICATES = Object.freeze([
+    'GEMINI CERTIFIED EDUCATOR',
+    'GOOGLE CERTIFIED EDUCATOR LEVEL 1',
+    'GOOGLE CERTIFIED EDUCATOR LEVEL 2',
+    'MICROSOFT CERTIFIED EDUCATOR',
+    'MICROSOFT INNOVATIVE EDUCATOR EXPERT',
+    'MICROSOFT ELEVATE EDUCATOR EXPERT',
+    'APPLE TEACHER',
+    'APPLE LEARNING COACH'
+]);
+
+async function resolveDbClient() {
+    await envReady;
+    const client = await initDatabaseClient();
+    return client || getDatabaseClient();
+}
+
+function calculateMedian(values) {
+    if (!Array.isArray(values) || values.length === 0) {
+        return 0;
+    }
+    const sorted = [...values].sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    if (sorted.length % 2 === 0) {
+        return (sorted[mid - 1] + sorted[mid]) / 2;
+    }
+    return sorted[mid];
+}
 
 export const PenataranService = {
     /**
@@ -15,58 +45,121 @@ export const PenataranService = {
      * @param {Object} payload - Data laporan penataran separa atau penuh (Skor, Peratus, Dimensi)
      */
     async submitReport(payload) {
-        // Semak sama ada sekolah ini telah mempunyai deraf/laporan sebelum ini
-        const { data: existing } = await db
+        const db = await resolveDbClient();
+        const cleanPayload = {
+            ...payload,
+            kod_sekolah: String(payload.kod_sekolah || '').trim().toUpperCase(),
+            schema_versi: PENATARAN_SCHEMA_VERSION,
+            updated_at: new Date().toISOString()
+        };
+
+        const { data: existing, error: checkError } = await db
             .from('smpid_penataran_digital')
             .select('id')
-            .eq('kod_sekolah', payload.kod_sekolah)
+            .eq('kod_sekolah', cleanPayload.kod_sekolah)
             .maybeSingle();
 
-        // Suntik masa kemaskini terkini untuk log sistem
-        payload.updated_at = new Date().toISOString();
+        if (checkError) throw checkError;
 
         if (existing) {
-            // Lakukan proses Kemaskini (Update) ke atas deraf/rekod sedia ada
             const { error } = await db
                 .from('smpid_penataran_digital')
-                .update(payload)
+                .update(cleanPayload)
                 .eq('id', existing.id);
                 
             if (error) throw error;
             return { success: true, action: 'UPDATED' };
         } else {
-            // Lakukan proses Sisipan Baharu (Insert) untuk kali pertama
             const { error } = await db
                 .from('smpid_penataran_digital')
-                .insert([payload]);
+                .insert([cleanPayload]);
                 
             if (error) throw error;
             return { success: true, action: 'INSERTED' };
         }
     },
 
-    /**
-     * Mendapatkan laporan atau deraf terkini sekolah.
-     * Digunakan dalam Portal Sekolah untuk memaparkan semula jawapan yang telah disimpan secara auto.
-     * @param {string} kodSekolah - Kod sekolah pengguna (Cth: MBA0001)
-     */
     async getBySchool(kodSekolah) {
+        const db = await resolveDbClient();
+        const normalizedKod = String(kodSekolah || '').trim().toUpperCase();
         const { data, error } = await db
             .from('smpid_penataran_digital')
             .select('*')
-            .eq('kod_sekolah', kodSekolah)
+            .eq('kod_sekolah', normalizedKod)
             .maybeSingle();
 
         if (error) throw error;
         return data;
     },
 
-    /**
-     * Mendapatkan senarai penuh semua laporan sekolah.
-     * Digunakan oleh Admin PPD untuk pemantauan daerah.
-     * Disusun mengikut jumlah skor tertinggi secara lalai.
-     */
+    async getGuruCertStatsPreviousYear(kodSekolah, bilGuru, currentYear = new Date().getFullYear()) {
+        const totalGuru = Number(bilGuru) || 0;
+        const targetYear = Number(currentYear) - 1;
+
+        if (totalGuru <= 0) {
+            return {
+                blocked: true,
+                reason: 'BIL_GURU_ZERO',
+                targetYear,
+                bilGuru: 0,
+                breakdown: [],
+                medianPercent: 0,
+                score: 0
+            };
+        }
+
+        const db = await resolveDbClient();
+        const normalizedKod = String(kodSekolah || '').trim().toUpperCase();
+        const { data, error } = await db
+            .from('smpid_pencapaian')
+            .select('nama_pertandingan')
+            .eq('kod_sekolah', normalizedKod)
+            .eq('kategori', 'GURU')
+            .eq('jenis_rekod', 'PENSIJILAN')
+            .eq('tahun', targetYear);
+
+        if (error) throw error;
+
+        const records = Array.isArray(data) ? data : [];
+        const breakdown = TARGET_GURU_CERTIFICATES.map((certName) => {
+            const count = records.filter((row) => {
+                const normalizedTitle = String(row.nama_pertandingan || '')
+                    .trim()
+                    .toUpperCase()
+                    .replace(/\s+/g, ' ');
+                return normalizedTitle === certName;
+            }).length;
+            const percent = Number(((count / totalGuru) * 100).toFixed(2));
+            return {
+                nama: certName,
+                jumlah: count,
+                peratus: percent
+            };
+        });
+
+        const rawMedian = calculateMedian(breakdown.map((item) => item.peratus));
+        const medianPercent = Number(rawMedian.toFixed(2));
+
+        let score = 1;
+        if (medianPercent > 70) {
+            score = 3;
+        } else if (medianPercent >= 31) {
+            score = 2;
+        }
+
+        return {
+            blocked: false,
+            reason: null,
+            targetYear,
+            bilGuru: totalGuru,
+            breakdown,
+            medianPercent,
+            score
+        };
+    },
+
     async getAll() {
+        const db = await resolveDbClient();
         const { data, error } = await db
             .from('smpid_penataran_digital')
             .select('*')
@@ -76,16 +169,13 @@ export const PenataranService = {
         return data;
     },
 
-    /**
-     * Memadam rekod penataran bagi sekolah tertentu.
-     * Kegunaan eksklusif untuk fungsi 'Reset Data' oleh Admin PPD.
-     * @param {string} kodSekolah - Kod sekolah sasaran
-     */
     async deleteRecord(kodSekolah) {
+        const db = await resolveDbClient();
+        const normalizedKod = String(kodSekolah || '').trim().toUpperCase();
         const { error } = await db
             .from('smpid_penataran_digital')
             .delete()
-            .eq('kod_sekolah', kodSekolah);
+            .eq('kod_sekolah', normalizedKod);
 
         if (error) throw error;
         return { success: true };
