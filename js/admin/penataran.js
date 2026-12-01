@@ -2,7 +2,7 @@ import { envReady } from "../config/config.js";
 import { APP_CONFIG } from "../config/app.config.js";
 import { initDatabaseClient } from "../core/db.js";
 import { RealtimeManager } from "../core/realtime.js";
-import { PenataranService, PENATARAN_SCHEMA_VERSION } from "../services/penataran.service.js";
+import { PenataranService, PENATARAN_SCHEMA_VERSION } from "../services/penataran.service.js?v=2026.3";
 import { toggleLoading } from "../core/helpers.js";
 
 let masterPenataranList = [];
