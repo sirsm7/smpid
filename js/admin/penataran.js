@@ -2,7 +2,7 @@ import { envReady } from "../config/config.js";
 import { APP_CONFIG } from "../config/app.config.js";
 import { initDatabaseClient } from "../core/db.js";
 import { RealtimeManager } from "../core/realtime.js";
-import { PenataranService, PENATARAN_SCHEMA_VERSION } from "../services/penataran.service.js?v=2026.3";
+import { PenataranService, PENATARAN_SCHEMA_VERSION } from "../services/penataran.service.js?v=2026.4";
 import { toggleLoading } from "../core/helpers.js";
 
 let masterPenataranList = [];
@@ -562,30 +562,80 @@ function buildDetailItemList(jawapan, certStats) {
         : jawapan.bukan_ppdm_status || "-"
     ],
     [
-      "PPDM — Digital Competency Score (DCS) Tahun Sebelum",
+      "DCS — Digital Competency Score (DCS) Tahun Sebelum",
       dcsMap[jawapan.dcs_tahun_sebelum] || "-"
     ],
     [
-      "PPDM — Pensijilan Guru Tahun Sebelum",
+      "Program Pensijilan — Pensijilan Guru Tahun Sebelum",
       certStats && !certStats.blocked
         ? `Median ${Number(certStats.medianPercent || 0).toFixed(2)}% (${certStats.bilGuru || 0} guru)`
         : "Bilangan Guru = 0 (Tiada Kiraan)"
     ],
     [
-      "Keistimewaan — Pembinaan Laman Rasmi Sekolah",
+      "Keistimewaan Sekolah — Pembinaan Laman Rasmi Sekolah",
       lamanMap[jawapan.laman_rasmi_sekolah] || "-"
     ],
     [
-      "Keistimewaan — Pertandingan Inovasi Digital Pendidikan",
+      "Keistimewaan Sekolah — Pertandingan Inovasi Digital Pendidikan",
       inovasiMap[jawapan.inovasi_digital_pendidikan] || "-"
     ],
     [
-      "Keistimewaan — Anugerah Pendigitalan BSTP / SSTP (Tahun Semasa)",
+      "Keistimewaan Sekolah — Anugerah Pendigitalan BSTP / SSTP (Tahun Semasa)",
       jawapan.anugerah_bstp_sstp || "-"
     ]
   ];
 
   return items;
+}
+
+function extractComponentBreakdown(dimensi) {
+  const safeDimensi = dimensi && typeof dimensi === "object" ? dimensi : {};
+  const komponen = safeDimensi.komponen || {};
+  const jawapan = safeDimensi.jawapan || {};
+  const certStats = safeDimensi.pensijilan_guru || {};
+  const isSeparated = Boolean(komponen.dcs || komponen.pensijilan);
+
+  const dcsScoreMap = {
+    BEGINNER_NOVICE: 1,
+    INTERMEDIATE_ADVANCED: 2,
+    INNOVATOR: 3
+  };
+  const legacyDcsScore = jawapan.dcs_tahun_sebelum ? (dcsScoreMap[jawapan.dcs_tahun_sebelum] || 0) : 0;
+  const legacyPensijilanScore = certStats && !certStats.blocked ? (Number(certStats.score) || 0) : 0;
+
+  const skorIct = komponen.penyelaras_ict ? (Number(komponen.penyelaras_ict.skor) || 0) : 0;
+  const maxIct = komponen.penyelaras_ict && komponen.penyelaras_ict.maksimum ? Number(komponen.penyelaras_ict.maksimum) : 15;
+
+  const skorDelima = komponen.admin_delima ? (Number(komponen.admin_delima.skor) || 0) : 0;
+  const maxDelima = komponen.admin_delima && komponen.admin_delima.maksimum ? Number(komponen.admin_delima.maksimum) : 15;
+
+  const skorDcs = komponen.dcs ? (Number(komponen.dcs.skor) || 0) : legacyDcsScore;
+  const maxDcs = komponen.dcs && komponen.dcs.maksimum ? Number(komponen.dcs.maksimum) : 3;
+
+  const skorPensijilan = komponen.pensijilan ? (Number(komponen.pensijilan.skor) || 0) : legacyPensijilanScore;
+  const maxPensijilan = komponen.pensijilan && komponen.pensijilan.maksimum ? Number(komponen.pensijilan.maksimum) : 3;
+
+  const rawPpdmSkor = komponen.ppdm ? (Number(komponen.ppdm.skor) || 0) : 0;
+  const skorPpdm = isSeparated ? rawPpdmSkor : Math.max(0, rawPpdmSkor - legacyDcsScore - legacyPensijilanScore);
+  const maxPpdm = isSeparated && komponen.ppdm && komponen.ppdm.maksimum ? Number(komponen.ppdm.maksimum) : 9;
+
+  const skorKeistimewaan = komponen.keistimewaan ? (Number(komponen.keistimewaan.skor) || 0) : 0;
+  const maxKeistimewaan = komponen.keistimewaan && komponen.keistimewaan.maksimum ? Number(komponen.keistimewaan.maksimum) : 9;
+
+  return {
+    skorIct,
+    maxIct,
+    skorDelima,
+    maxDelima,
+    skorPpdm,
+    maxPpdm,
+    skorDcs,
+    maxDcs,
+    skorPensijilan,
+    maxPensijilan,
+    skorKeistimewaan,
+    maxKeistimewaan
+  };
 }
 
 window.paparButiranPenataran = function (kod) {
@@ -595,7 +645,7 @@ window.paparButiranPenataran = function (kod) {
   }
 
   const dimensi = item.skor_dimensi || {};
-  const komponen = dimensi.komponen || {};
+  const breakdown = extractComponentBreakdown(dimensi);
   const jawapan = dimensi.jawapan || {};
   const certStats = dimensi.pensijilan_guru || {};
   const skorMaksimum = Number(dimensi.skor_maksimum) || 54;
@@ -604,24 +654,32 @@ window.paparButiranPenataran = function (kod) {
   wrapper.className = "text-left space-y-4 max-h-[65vh] overflow-y-auto pr-1";
 
   const summaryGrid = document.createElement("div");
-  summaryGrid.className = "grid grid-cols-2 sm:grid-cols-4 gap-2.5";
+  summaryGrid.className = "grid grid-cols-2 sm:grid-cols-3 gap-2.5";
 
   const componentCards = [
     {
       label: "Penyelaras ICT",
-      val: `${komponen.penyelaras_ict ? komponen.penyelaras_ict.skor ?? 0 : 0} / 15`
+      val: `${breakdown.skorIct} / ${breakdown.maxIct}`
     },
     {
       label: "Admin DELIMa",
-      val: `${komponen.admin_delima ? komponen.admin_delima.skor ?? 0 : 0} / 15`
+      val: `${breakdown.skorDelima} / ${breakdown.maxDelima}`
     },
     {
       label: "PPDM",
-      val: `${komponen.ppdm ? komponen.ppdm.skor ?? 0 : 0} / 15`
+      val: `${breakdown.skorPpdm} / ${breakdown.maxPpdm}`
     },
     {
-      label: "Keistimewaan",
-      val: `${komponen.keistimewaan ? komponen.keistimewaan.skor ?? 0 : 0} / 9`
+      label: "DCS",
+      val: `${breakdown.skorDcs} / ${breakdown.maxDcs}`
+    },
+    {
+      label: "Program Pensijilan",
+      val: `${breakdown.skorPensijilan} / ${breakdown.maxPensijilan}`
+    },
+    {
+      label: "Keistimewaan Sekolah",
+      val: `${breakdown.skorKeistimewaan} / ${breakdown.maxKeistimewaan}`
     }
   ];
 
@@ -755,7 +813,7 @@ window.eksportPenataranCSV = function () {
   }
 
   let csvContent =
-    "BIL,KOD SEKOLAH,NAMA SEKOLAH,DAERAH,BIL GURU,BIL MURID,TARIKH SERAHAN,SKOR PENYELARAS ICT (MAX 15),SKOR ADMIN DELIMA (MAX 15),SKOR PPDM (MAX 15),SKOR KEISTIMEWAAN SEKOLAH (MAX 9),MEDIAN PENSIJILAN GURU (%),JUMLAH SKOR (MAX 54),PERATUS,PENARAFAN BINTANG\n";
+    "BIL,KOD SEKOLAH,NAMA SEKOLAH,DAERAH,BIL GURU,BIL MURID,TARIKH SERAHAN,SKOR PENYELARAS ICT (MAX 15),SKOR ADMIN DELIMA (MAX 15),SKOR PPDM (MAX 9),SKOR DCS (MAX 3),SKOR PROGRAM PENSIJILAN (MAX 3),SKOR KEISTIMEWAAN SEKOLAH (MAX 9),MEDIAN PENSIJILAN GURU (%),JUMLAH SKOR (MAX 54),PERATUS,PENARAFAN BINTANG\n";
 
   const senaraiKodPPD = APP_CONFIG.PPD_MAPPING
     ? Object.keys(APP_CONFIG.PPD_MAPPING)
@@ -773,11 +831,7 @@ window.eksportPenataranCSV = function () {
     const cleanNama = `"${String(displayNama).replace(/"/g, '""')}"`;
     const tarikh = s.updated_at ? new Date(s.updated_at).toLocaleDateString("ms-MY") : "-";
     const dimensi = s.skor_dimensi || {};
-    const komponen = dimensi.komponen || {};
-    const skorIct = komponen.penyelaras_ict ? (komponen.penyelaras_ict.skor ?? 0) : 0;
-    const skorDelima = komponen.admin_delima ? (komponen.admin_delima.skor ?? 0) : 0;
-    const skorPpdm = komponen.ppdm ? (komponen.ppdm.skor ?? 0) : 0;
-    const skorKeistimewaan = komponen.keistimewaan ? (komponen.keistimewaan.skor ?? 0) : 0;
+    const breakdown = extractComponentBreakdown(dimensi);
     const certStats = dimensi.pensijilan_guru || {};
     const medianCert = certStats.blocked
       ? "0 (BIL GURU = 0)"
@@ -791,10 +845,12 @@ window.eksportPenataranCSV = function () {
       s.bil_guru ?? 0,
       s.bil_murid ?? 0,
       tarikh,
-      skorIct,
-      skorDelima,
-      skorPpdm,
-      skorKeistimewaan,
+      breakdown.skorIct,
+      breakdown.skorDelima,
+      breakdown.skorPpdm,
+      breakdown.skorDcs,
+      breakdown.skorPensijilan,
+      breakdown.skorKeistimewaan,
       `"${String(medianCert).replace(/"/g, '""')}"`,
       s.jumlah_skor ?? 0,
       s.peratus ?? 0,
