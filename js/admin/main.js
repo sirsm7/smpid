@@ -3,7 +3,7 @@ import { APP_CONFIG } from "../config/app.config.js";
 import { initDatabaseClient } from "../core/db.js";
 import { RealtimeManager } from "../core/realtime.js";
 
-const ADMIN_MODULE_VERSION = "2026.9";
+const ADMIN_MODULE_VERSION = "2026.10";
 const PREFETCHABLE_TABS = new Set(["penataran", "analisa", "impact", "pencapaian", "tempahan", "email", "helpdesk", "libat-urus", "admin-users"]);
 const TAB_MODULE_MAP = {
   dashboard: ["./dashboard.js"],

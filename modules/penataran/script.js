@@ -5,7 +5,7 @@
  * KEMASKINI: Logik Daerah Dinamik disuntik pada Initialization.
  */
 
-import { PenataranService, PENATARAN_SCHEMA_VERSION } from '../../js/services/penataran.service.js?v=2026.4';
+import { PenataranService, PENATARAN_SCHEMA_VERSION } from '../../js/services/penataran.service.js?v=2026.5';
 import { SchoolService } from '../../js/services/school.service.js';
 import { APP_CONFIG } from '../../js/config/app.config.js';
 

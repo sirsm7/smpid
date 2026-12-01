@@ -2,7 +2,7 @@ import { envReady } from "../config/config.js";
 import { APP_CONFIG } from "../config/app.config.js";
 import { initDatabaseClient } from "../core/db.js";
 import { RealtimeManager } from "../core/realtime.js";
-import { PenataranService, PENATARAN_SCHEMA_VERSION } from "../services/penataran.service.js?v=2026.4";
+import { PenataranService, PENATARAN_SCHEMA_VERSION, TARGET_GURU_CERTIFICATES } from "../services/penataran.service.js?v=2026.5";
 import { toggleLoading } from "../core/helpers.js";
 
 let masterPenataranList = [];
@@ -744,6 +744,63 @@ window.paparButiranPenataran = function (kod) {
   tableWrap.appendChild(table);
   wrapper.appendChild(tableWrap);
 
+  if (certStats && !certStats.blocked) {
+    const breakdownMap = new Map();
+    if (Array.isArray(certStats.breakdown)) {
+      certStats.breakdown.forEach((b) => {
+        if (b && b.nama) {
+          breakdownMap.set(String(b.nama).trim().toUpperCase(), b);
+        }
+      });
+    }
+
+    const certWrap = document.createElement("div");
+    certWrap.className = "overflow-x-auto rounded-xl border border-slate-200";
+
+    const certTable = document.createElement("table");
+    certTable.className = "w-full text-xs text-left";
+
+    const certThead = document.createElement("thead");
+    certThead.className = "bg-indigo-50 text-[10px] font-black uppercase text-indigo-800 border-b border-indigo-100";
+    const certHeadTr = document.createElement("tr");
+    ["Sijil Profesional Guru (17 Sijil)", "Bilangan", "Peratus (%)"].forEach((h, i) => {
+      const th = document.createElement("th");
+      th.className = i === 0 ? "px-3 py-2.5" : "px-3 py-2.5 text-center";
+      th.textContent = h;
+      certHeadTr.appendChild(th);
+    });
+    certThead.appendChild(certHeadTr);
+    certTable.appendChild(certThead);
+
+    const certTbody = document.createElement("tbody");
+    certTbody.className = "divide-y divide-slate-100";
+    TARGET_GURU_CERTIFICATES.forEach((certName) => {
+      const entry = breakdownMap.get(certName) || { jumlah: 0, peratus: 0 };
+      const tr = document.createElement("tr");
+
+      const tdNama = document.createElement("td");
+      tdNama.className = "px-3 py-2 font-semibold text-slate-700";
+      tdNama.textContent = certName;
+
+      const tdBil = document.createElement("td");
+      tdBil.className = "px-3 py-2 text-center font-bold text-slate-800";
+      tdBil.textContent = String(entry.jumlah ?? 0);
+
+      const tdPct = document.createElement("td");
+      tdPct.className = "px-3 py-2 text-center font-bold text-indigo-700";
+      tdPct.textContent = `${Number(entry.peratus || 0).toFixed(2)}%`;
+
+      tr.appendChild(tdNama);
+      tr.appendChild(tdBil);
+      tr.appendChild(tdPct);
+      certTbody.appendChild(tr);
+    });
+
+    certTable.appendChild(certTbody);
+    certWrap.appendChild(certTable);
+    wrapper.appendChild(certWrap);
+  }
+
   showAlert({
     title: `${item.nama_sekolah || item.kod_sekolah} (${item.kod_sekolah})`,
     html: wrapper,
@@ -813,7 +870,7 @@ window.eksportPenataranCSV = function () {
   }
 
   let csvContent =
-    "BIL,KOD SEKOLAH,NAMA SEKOLAH,DAERAH,BIL GURU,BIL MURID,TARIKH SERAHAN,SKOR PENYELARAS ICT (MAX 15),SKOR ADMIN DELIMA (MAX 15),SKOR PPDM (MAX 9),SKOR DCS (MAX 3),SKOR PROGRAM PENSIJILAN (MAX 3),SKOR KEISTIMEWAAN SEKOLAH (MAX 9),MEDIAN PENSIJILAN GURU (%),JUMLAH SKOR (MAX 54),PERATUS,PENARAFAN BINTANG\n";
+    `BIL,KOD SEKOLAH,NAMA SEKOLAH,DAERAH,BIL GURU,BIL MURID,TARIKH SERAHAN,SKOR PENYELARAS ICT (MAX 15),SKOR ADMIN DELIMA (MAX 15),SKOR PPDM (MAX 9),SKOR DCS (MAX 3),SKOR PROGRAM PENSIJILAN (MAX 3),SKOR KEISTIMEWAAN SEKOLAH (MAX 9),MEDIAN PENSIJILAN GURU (%),JUMLAH SKOR (MAX 54),PERATUS,PENARAFAN BINTANG,${TARGET_GURU_CERTIFICATES.map((c) => `"${c}"`).join(",")}\n`;
 
   const senaraiKodPPD = APP_CONFIG.PPD_MAPPING
     ? Object.keys(APP_CONFIG.PPD_MAPPING)
@@ -836,6 +893,17 @@ window.eksportPenataranCSV = function () {
     const medianCert = certStats.blocked
       ? "0 (BIL GURU = 0)"
       : (certStats.medianPercent ?? 0);
+    const breakdownMap = new Map();
+    if (Array.isArray(certStats.breakdown)) {
+      certStats.breakdown.forEach((b) => {
+        if (b && b.nama) {
+          breakdownMap.set(String(b.nama).trim().toUpperCase(), b.jumlah ?? 0);
+        }
+      });
+    }
+    const certCounts = TARGET_GURU_CERTIFICATES.map((certName) =>
+      certStats.blocked ? 0 : (breakdownMap.get(certName) ?? 0)
+    );
 
     const row = [
       index + 1,
@@ -854,7 +922,8 @@ window.eksportPenataranCSV = function () {
       `"${String(medianCert).replace(/"/g, '""')}"`,
       s.jumlah_skor ?? 0,
       s.peratus ?? 0,
-      String(s.penarafan || "").replace(/,/g, "")
+      String(s.penarafan || "").replace(/,/g, ""),
+      ...certCounts
     ];
     csvContent += row.join(",") + "\n";
   });
