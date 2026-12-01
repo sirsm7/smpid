@@ -224,15 +224,81 @@ export const PenataranService = {
         return Array.isArray(data) ? data.map(normalizePenataranRecord) : [];
     },
 
-    async deleteRecord(kodSekolah) {
+    async deleteRecord(kodSekolah, recordId = null) {
         const db = await resolveDbClient();
-        const normalizedKod = String(kodSekolah || '').trim().toUpperCase();
-        const { error } = await db
-            .from('smpid_penataran_digital')
-            .delete()
-            .eq('kod_sekolah', normalizedKod);
+        const isObj = kodSekolah && typeof kodSekolah === 'object';
+        const rawKod = isObj ? kodSekolah.kod_sekolah : kodSekolah;
+        const rawId = isObj && kodSekolah.id ? kodSekolah.id : recordId;
+        const normalizedKod = String(rawKod || '').trim().toUpperCase();
+        const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+        const cleanRecordId = rawId && uuidPattern.test(String(rawId).trim())
+            ? String(rawId).trim()
+            : (uuidPattern.test(normalizedKod) ? normalizedKod : null);
+        const cleanKod = uuidPattern.test(normalizedKod) ? '' : normalizedKod;
 
-        if (error) throw error;
-        return { success: true };
+        if (!cleanKod && !cleanRecordId) {
+            throw new Error('Kod sekolah atau ID rekod tidak sah untuk dipadam.');
+        }
+
+        let deletedCount = 0;
+
+        const { data: rpcData, error: rpcError } = await db.rpc('nadim_padam_penataran', {
+            p_kod_sekolah: cleanKod,
+            p_record_id: cleanRecordId
+        });
+
+        if (!rpcError && rpcData && rpcData.success) {
+            deletedCount = Number(rpcData.deleted_count || 0);
+        } else {
+            const isMissingRpc =
+                rpcError &&
+                (rpcError.code === 'PGRST202' ||
+                    rpcError.code === '42883' ||
+                    String(rpcError.message || '').includes('nadim_padam_penataran'));
+
+            if (rpcError && !isMissingRpc) {
+                throw rpcError;
+            }
+
+            let deleteQuery = db.from('smpid_penataran_digital').delete();
+            if (cleanRecordId && cleanKod) {
+                deleteQuery = deleteQuery.or(`id.eq.${cleanRecordId},kod_sekolah.eq.${cleanKod}`);
+            } else if (cleanRecordId) {
+                deleteQuery = deleteQuery.eq('id', cleanRecordId);
+            } else {
+                deleteQuery = deleteQuery.eq('kod_sekolah', cleanKod);
+            }
+
+            const { data: deletedRows, error: delError } = await deleteQuery.select('id');
+            if (delError) throw delError;
+            deletedCount = Array.isArray(deletedRows) ? deletedRows.length : 0;
+        }
+
+        if (deletedCount <= 0) {
+            throw new Error('Rekod sekolah tidak berjaya dipadam atau direset pada pangkalan data.');
+        }
+
+        if (cleanKod && typeof window !== 'undefined') {
+            try {
+                if (window.localStorage) {
+                    const lsKeys = Object.keys(window.localStorage);
+                    lsKeys.forEach((k) => {
+                        if (k.toLowerCase().includes('penataran') && k.toUpperCase().includes(cleanKod)) {
+                            window.localStorage.removeItem(k);
+                        }
+                    });
+                }
+            } catch {}
+        }
+
+        return {
+            success: true,
+            deletedCount,
+            kod_sekolah: cleanKod
+        };
+    },
+
+    async resetSchoolRecord(kodSekolah, recordId = null) {
+        return this.deleteRecord(kodSekolah, recordId);
     }
 };

@@ -2,7 +2,7 @@ import { envReady } from "../config/config.js";
 import { APP_CONFIG } from "../config/app.config.js";
 import { initDatabaseClient } from "../core/db.js";
 import { RealtimeManager } from "../core/realtime.js";
-import { PenataranService, PENATARAN_SCHEMA_VERSION, TARGET_GURU_CERTIFICATES } from "../services/penataran.service.js?v=2026.5";
+import { PenataranService, PENATARAN_SCHEMA_VERSION, TARGET_GURU_CERTIFICATES } from "../services/penataran.service.js?v=2026.6";
 import { toggleLoading } from "../core/helpers.js";
 
 let masterPenataranList = [];
@@ -12,6 +12,7 @@ let activeDaerahPenataran = "ALL";
 let purataSemasa = 0;
 let realtimeSubscribed = false;
 let deleteBusy = false;
+let detailSpiderChart = null;
 
 function clearElement(el) {
   if (!el) {
@@ -459,7 +460,7 @@ function renderJadualPenataran() {
     delBtn.title = "Reset (Padam) Rekod Ini";
     delBtn.appendChild(createIcon("fas fa-trash-alt"));
     delBtn.addEventListener("click", () => {
-      window.padamRekodPenataran(item.kod_sekolah);
+      window.padamRekodPenataran(item.kod_sekolah, item.id);
     });
 
     actionWrap.appendChild(viewBtn);
@@ -638,6 +639,148 @@ function extractComponentBreakdown(dimensi) {
   };
 }
 
+function getPenarafanVisualMeta(penarafanText) {
+  const text = String(penarafanText || "");
+  let starColor = "text-red-500";
+  let bgStyle = "bg-red-50 border-red-200 text-red-700";
+
+  if (text.includes("5 Bintang")) {
+    starColor = "text-emerald-500 drop-shadow-sm";
+    bgStyle = "bg-emerald-50 border-emerald-200 text-emerald-700";
+  } else if (text.includes("4 Bintang")) {
+    starColor = "text-blue-500";
+    bgStyle = "bg-blue-50 border-blue-200 text-blue-700";
+  } else if (text.includes("3 Bintang")) {
+    starColor = "text-amber-500";
+    bgStyle = "bg-amber-50 border-amber-200 text-amber-700";
+  } else if (text.includes("2 Bintang")) {
+    starColor = "text-orange-500";
+    bgStyle = "bg-orange-50 border-orange-200 text-orange-700";
+  }
+
+  const parsedStars = parseInt(text.charAt(0), 10);
+  const starCount = Number.isNaN(parsedStars) ? 1 : Math.min(5, Math.max(1, parsedStars));
+
+  return {
+    starColor,
+    bgStyle,
+    starCount,
+    label: text || "1 BINTANG"
+  };
+}
+
+function destroyDetailSpiderChart() {
+  if (detailSpiderChart) {
+    try {
+      detailSpiderChart.destroy();
+    } catch {}
+    detailSpiderChart = null;
+  }
+}
+
+function renderDetailSpiderChart(canvasEl, breakdown) {
+  destroyDetailSpiderChart();
+  if (!canvasEl || typeof window === "undefined" || typeof window.Chart !== "function") {
+    return;
+  }
+
+  const calcPct = (score, max) => {
+    const m = Number(max) || 0;
+    if (m <= 0) {
+      return 0;
+    }
+    return Number(((Number(score || 0) / m) * 100).toFixed(1));
+  };
+
+  const dimensionItems = [
+    { label: "Penyelaras ICT", score: breakdown.skorIct, max: breakdown.maxIct },
+    { label: "Admin DELIMa", score: breakdown.skorDelima, max: breakdown.maxDelima },
+    { label: "PPDM", score: breakdown.skorPpdm, max: breakdown.maxPpdm },
+    { label: "DCS", score: breakdown.skorDcs, max: breakdown.maxDcs },
+    { label: "Pensijilan", score: breakdown.skorPensijilan, max: breakdown.maxPensijilan },
+    { label: "Keistimewaan", score: breakdown.skorKeistimewaan, max: breakdown.maxKeistimewaan }
+  ];
+
+  const labels = dimensionItems.map((d) => d.label);
+  const percentages = dimensionItems.map((d) => calcPct(d.score, d.max));
+
+  detailSpiderChart = new window.Chart(canvasEl, {
+    type: "radar",
+    data: {
+      labels,
+      datasets: [
+        {
+          label: "Pencapaian Dimensi (%)",
+          data: percentages,
+          backgroundColor: "rgba(2, 132, 199, 0.20)",
+          borderColor: "rgb(2, 132, 199)",
+          borderWidth: 2,
+          pointBackgroundColor: "rgb(2, 132, 199)",
+          pointBorderColor: "#ffffff",
+          pointHoverBackgroundColor: "#ffffff",
+          pointHoverBorderColor: "rgb(2, 132, 199)",
+          pointRadius: 4
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          display: false
+        },
+        datalabels: {
+          display: false
+        },
+        tooltip: {
+          callbacks: {
+            label(context) {
+              const idx = context.dataIndex;
+              const dim = dimensionItems[idx];
+              if (!dim) {
+                return `${context.parsed.r}%`;
+              }
+              return ` ${dim.score} / ${dim.max} (${context.parsed.r}%)`;
+            }
+          }
+        }
+      },
+      scales: {
+        r: {
+          min: 0,
+          max: 100,
+          ticks: {
+            stepSize: 20,
+            backdropColor: "transparent",
+            color: "#64748b",
+            font: {
+              size: 9,
+              weight: "bold"
+            },
+            callback(value) {
+              return `${value}%`;
+            }
+          },
+          pointLabels: {
+            color: "#1e293b",
+            font: {
+              size: 10,
+              weight: "bold"
+            }
+          },
+          grid: {
+            color: "rgba(148, 163, 184, 0.25)"
+          },
+          angleLines: {
+            color: "rgba(148, 163, 184, 0.25)"
+          }
+        }
+      }
+    }
+  });
+}
+
 window.paparButiranPenataran = function (kod) {
   const item = masterPenataranList.find((r) => r.kod_sekolah === kod);
   if (!item) {
@@ -649,9 +792,65 @@ window.paparButiranPenataran = function (kod) {
   const jawapan = dimensi.jawapan || {};
   const certStats = dimensi.pensijilan_guru || {};
   const skorMaksimum = Number(dimensi.skor_maksimum) || 54;
+  const starMeta = getPenarafanVisualMeta(item.penarafan);
 
   const wrapper = document.createElement("div");
-  wrapper.className = "text-left space-y-4 max-h-[65vh] overflow-y-auto pr-1";
+  wrapper.className = "text-left space-y-4 max-h-[72vh] overflow-y-auto pr-1";
+
+  const topVisualGrid = document.createElement("div");
+  topVisualGrid.className = "grid grid-cols-1 md:grid-cols-2 gap-3";
+
+  const starCard = document.createElement("div");
+  starCard.className =
+    "p-4 rounded-2xl bg-gradient-to-br from-slate-50 to-sky-50/60 border border-slate-200 flex flex-col items-center justify-center text-center";
+
+  const starTitle = document.createElement("div");
+  starTitle.className = "text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2";
+  starTitle.textContent = "Penarafan Bintang Diterima";
+  starCard.appendChild(starTitle);
+
+  const starsRow = document.createElement("div");
+  starsRow.className = "flex items-center justify-center gap-1 text-2xl my-1";
+  for (let i = 0; i < 5; i += 1) {
+    starsRow.appendChild(
+      createIcon(i < starMeta.starCount ? `fas fa-star ${starMeta.starColor}` : "far fa-star text-slate-300")
+    );
+  }
+  starCard.appendChild(starsRow);
+
+  const starBadge = document.createElement("span");
+  starBadge.className = `mt-2 inline-block px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider border ${starMeta.bgStyle}`;
+  starBadge.textContent = starMeta.label;
+  starCard.appendChild(starBadge);
+
+  const totalScoreDisplay = document.createElement("div");
+  totalScoreDisplay.className = "mt-3 text-2xl font-black text-sky-700";
+  totalScoreDisplay.textContent = `${item.jumlah_skor ?? 0} / ${skorMaksimum} (${item.peratus || "0%"})`;
+  starCard.appendChild(totalScoreDisplay);
+
+  const subMeta = document.createElement("div");
+  subMeta.className = "mt-2 text-[11px] font-bold text-slate-500";
+  subMeta.textContent = `Guru: ${item.bil_guru ?? 0} | Murid: ${item.bil_murid ?? 0} • Versi: ${item.schema_versi || dimensi.versi || PENATARAN_SCHEMA_VERSION}`;
+  starCard.appendChild(subMeta);
+
+  const spiderCard = document.createElement("div");
+  spiderCard.className = "p-4 rounded-2xl bg-white border border-slate-200 flex flex-col";
+
+  const spiderTitle = document.createElement("div");
+  spiderTitle.className =
+    "text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2 text-center";
+  spiderTitle.textContent = "Rumusan Spiderweb Dimensi (%)";
+  spiderCard.appendChild(spiderTitle);
+
+  const canvasWrap = document.createElement("div");
+  canvasWrap.className = "relative w-full h-56";
+  const spiderCanvas = document.createElement("canvas");
+  canvasWrap.appendChild(spiderCanvas);
+  spiderCard.appendChild(canvasWrap);
+
+  topVisualGrid.appendChild(starCard);
+  topVisualGrid.appendChild(spiderCard);
+  wrapper.appendChild(topVisualGrid);
 
   const summaryGrid = document.createElement("div");
   summaryGrid.className = "grid grid-cols-2 sm:grid-cols-3 gap-2.5";
@@ -698,17 +897,6 @@ window.paparButiranPenataran = function (kod) {
   });
   wrapper.appendChild(summaryGrid);
 
-  const metaInfo = document.createElement("div");
-  metaInfo.className =
-    "p-3 rounded-xl bg-sky-50 border border-sky-200 text-xs font-bold text-sky-900 flex flex-wrap justify-between gap-2";
-  const leftMeta = document.createElement("span");
-  leftMeta.textContent = `Guru: ${item.bil_guru ?? 0} | Murid: ${item.bil_murid ?? 0}`;
-  const rightMeta = document.createElement("span");
-  rightMeta.textContent = `Jumlah: ${item.jumlah_skor ?? 0} / ${skorMaksimum} (${item.peratus || "0%"}) • Versi: ${item.schema_versi || dimensi.versi || PENATARAN_SCHEMA_VERSION}`;
-  metaInfo.appendChild(leftMeta);
-  metaInfo.appendChild(rightMeta);
-  wrapper.appendChild(metaInfo);
-
   const tableWrap = document.createElement("div");
   tableWrap.className = "overflow-x-auto rounded-xl border border-slate-200";
   const table = document.createElement("table");
@@ -744,85 +932,128 @@ window.paparButiranPenataran = function (kod) {
   tableWrap.appendChild(table);
   wrapper.appendChild(tableWrap);
 
-  if (certStats && !certStats.blocked) {
-    const breakdownMap = new Map();
-    if (Array.isArray(certStats.breakdown)) {
-      certStats.breakdown.forEach((b) => {
-        if (b && b.nama) {
-          breakdownMap.set(String(b.nama).trim().toUpperCase(), b);
-        }
-      });
+  const breakdownMap = new Map();
+  if (Array.isArray(certStats.breakdown)) {
+    certStats.breakdown.forEach((b) => {
+      if (b && b.nama) {
+        breakdownMap.set(String(b.nama).trim().toUpperCase(), b);
+      }
+    });
+  }
+
+  const certSection = document.createElement("div");
+  certSection.className = "space-y-2";
+
+  const certHeaderBar = document.createElement("div");
+  certHeaderBar.className =
+    "px-3.5 py-2.5 rounded-xl bg-indigo-50 border border-indigo-200 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-indigo-900";
+
+  const certHeaderTitle = document.createElement("span");
+  certHeaderTitle.textContent = "Senarai Peratusan Pensijilan Profesional Guru";
+
+  const certHeaderMedian = document.createElement("span");
+  certHeaderMedian.className =
+    "px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-black uppercase tracking-wider";
+  certHeaderMedian.textContent =
+    certStats && !certStats.blocked
+      ? `Median: ${Number(certStats.medianPercent || 0).toFixed(2)}% (${certStats.bilGuru || 0} Guru)`
+      : "Bilangan Guru = 0 (Tiada Kiraan)";
+
+  certHeaderBar.appendChild(certHeaderTitle);
+  certHeaderBar.appendChild(certHeaderMedian);
+  certSection.appendChild(certHeaderBar);
+
+  const certWrap = document.createElement("div");
+  certWrap.className = "overflow-x-auto rounded-xl border border-slate-200";
+
+  const certTable = document.createElement("table");
+  certTable.className = "w-full text-xs text-left";
+
+  const certThead = document.createElement("thead");
+  certThead.className =
+    "bg-indigo-50/70 text-[10px] font-black uppercase text-indigo-800 border-b border-indigo-100";
+  const certHeadTr = document.createElement("tr");
+  ["Sijil Profesional Guru (17 Sijil)", "Bilangan", "Peratus (%)"].forEach((h, i) => {
+    const th = document.createElement("th");
+    th.className = i === 0 ? "px-3 py-2.5" : "px-3 py-2.5 text-center";
+    th.textContent = h;
+    certHeadTr.appendChild(th);
+  });
+  certThead.appendChild(certHeadTr);
+  certTable.appendChild(certThead);
+
+  const certTbody = document.createElement("tbody");
+  certTbody.className = "divide-y divide-slate-100";
+  TARGET_GURU_CERTIFICATES.forEach((certName) => {
+    const entry = breakdownMap.get(certName) || { jumlah: 0, peratus: 0 };
+    const countVal = Number(entry.jumlah) || 0;
+    const pctVal = Number(entry.peratus) || 0;
+    const tr = document.createElement("tr");
+    if (countVal > 0) {
+      tr.className = "bg-indigo-50/30";
     }
 
-    const certWrap = document.createElement("div");
-    certWrap.className = "overflow-x-auto rounded-xl border border-slate-200";
+    const tdNama = document.createElement("td");
+    tdNama.className = "px-3 py-2 font-semibold text-slate-700";
+    tdNama.textContent = certName;
 
-    const certTable = document.createElement("table");
-    certTable.className = "w-full text-xs text-left";
+    const tdBil = document.createElement("td");
+    tdBil.className = "px-3 py-2 text-center font-bold text-slate-800";
+    tdBil.textContent = String(countVal);
 
-    const certThead = document.createElement("thead");
-    certThead.className = "bg-indigo-50 text-[10px] font-black uppercase text-indigo-800 border-b border-indigo-100";
-    const certHeadTr = document.createElement("tr");
-    ["Sijil Profesional Guru (17 Sijil)", "Bilangan", "Peratus (%)"].forEach((h, i) => {
-      const th = document.createElement("th");
-      th.className = i === 0 ? "px-3 py-2.5" : "px-3 py-2.5 text-center";
-      th.textContent = h;
-      certHeadTr.appendChild(th);
-    });
-    certThead.appendChild(certHeadTr);
-    certTable.appendChild(certThead);
+    const tdPct = document.createElement("td");
+    tdPct.className =
+      countVal > 0
+        ? "px-3 py-2 text-center font-black text-indigo-700"
+        : "px-3 py-2 text-center font-bold text-slate-400";
+    tdPct.textContent = `${pctVal.toFixed(2)}%`;
 
-    const certTbody = document.createElement("tbody");
-    certTbody.className = "divide-y divide-slate-100";
-    TARGET_GURU_CERTIFICATES.forEach((certName) => {
-      const entry = breakdownMap.get(certName) || { jumlah: 0, peratus: 0 };
-      const tr = document.createElement("tr");
+    tr.appendChild(tdNama);
+    tr.appendChild(tdBil);
+    tr.appendChild(tdPct);
+    certTbody.appendChild(tr);
+  });
 
-      const tdNama = document.createElement("td");
-      tdNama.className = "px-3 py-2 font-semibold text-slate-700";
-      tdNama.textContent = certName;
-
-      const tdBil = document.createElement("td");
-      tdBil.className = "px-3 py-2 text-center font-bold text-slate-800";
-      tdBil.textContent = String(entry.jumlah ?? 0);
-
-      const tdPct = document.createElement("td");
-      tdPct.className = "px-3 py-2 text-center font-bold text-indigo-700";
-      tdPct.textContent = `${Number(entry.peratus || 0).toFixed(2)}%`;
-
-      tr.appendChild(tdNama);
-      tr.appendChild(tdBil);
-      tr.appendChild(tdPct);
-      certTbody.appendChild(tr);
-    });
-
-    certTable.appendChild(certTbody);
-    certWrap.appendChild(certTable);
-    wrapper.appendChild(certWrap);
-  }
+  certTable.appendChild(certTbody);
+  certWrap.appendChild(certTable);
+  certSection.appendChild(certWrap);
+  wrapper.appendChild(certSection);
 
   showAlert({
     title: `${item.nama_sekolah || item.kod_sekolah} (${item.kod_sekolah})`,
     html: wrapper,
-    width: "760px",
+    width: "840px",
     confirmButtonText: "Tutup",
     confirmButtonColor: "#0284c7",
-    customClass: { popup: "rounded-3xl" }
+    customClass: { popup: "rounded-3xl" },
+    didOpen() {
+      renderDetailSpiderChart(spiderCanvas, breakdown);
+    },
+    willClose() {
+      destroyDetailSpiderChart();
+    }
   });
 };
 
-window.padamRekodPenataran = async function (kod) {
+window.padamRekodPenataran = async function (kod, recordId = null) {
   if (deleteBusy || !kod) {
     return;
   }
 
+  const normalizedKod = String(kod).trim().toUpperCase();
+  const matchedItem = masterPenataranList.find(
+    (r) => String(r.kod_sekolah || "").trim().toUpperCase() === normalizedKod
+  );
+  const resolvedRecordId = recordId || (matchedItem ? matchedItem.id : null);
+  const schoolTitle = matchedItem && matchedItem.nama_sekolah ? `${matchedItem.nama_sekolah} (${normalizedKod})` : normalizedKod;
+
   const result = await showAlert({
-    title: `Reset Data ${kod}?`,
-    text: "Tindakan ini akan memadam borang penataran sekolah ini dari sistem PPD secara kekal.",
+    title: `Reset Markah ${schoolTitle}?`,
+    text: "Tindakan ini akan memadam rekod penilaian dan menetapkan semula markah sekolah ini kepada sifar secara kekal.",
     icon: "warning",
     showCancelButton: true,
     confirmButtonColor: "#ef4444",
-    confirmButtonText: "Ya, Padam",
+    confirmButtonText: "Ya, Padam & Reset",
     cancelButtonText: "Batal",
     customClass: { popup: "rounded-3xl" }
   });
@@ -836,23 +1067,29 @@ window.padamRekodPenataran = async function (kod) {
   try {
     await envReady;
     await initDatabaseClient();
-    await PenataranService.deleteRecord(kod);
+    await PenataranService.deleteRecord(normalizedKod, resolvedRecordId);
+
+    masterPenataranList = masterPenataranList.filter(
+      (r) => String(r.kod_sekolah || "").trim().toUpperCase() !== normalizedKod
+    );
+    window.applyFilterPenataran();
     toggleLoading(false);
 
     await showAlert({
       icon: "success",
-      title: "Dipadam",
+      title: "Markah Direset",
+      text: `Rekod dan markah bagi ${normalizedKod} telah dipadam dan ditetapkan semula.`,
       timer: 1500,
       showConfirmButton: false
     });
 
     await window.muatSenaraiPenataran();
-  } catch {
+  } catch (err) {
     toggleLoading(false);
     showAlert({
       icon: "error",
       title: "Ralat Sistem",
-      text: "Gagal memadam rekod."
+      text: err && err.message ? err.message : "Gagal memadam dan menetapkan semula rekod sekolah."
     });
   } finally {
     deleteBusy = false;
