@@ -394,8 +394,7 @@ export const PenataranService = {
         if (rpcError) {
             const isMissingRpc =
                 rpcError.code === 'PGRST202' ||
-                rpcError.code === '42883' ||
-                String(rpcError.message || '').includes('nadim_padam_penataran');
+                rpcError.code === '42883';
 
             if (!isMissingRpc) {
                 throw new Error(rpcError.message || 'Gagal melaksanakan fungsi pemadaman penataran.');
