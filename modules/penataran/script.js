@@ -5,20 +5,26 @@
  * KEMASKINI: Logik Daerah Dinamik disuntik pada Initialization.
  */
 
-import { PenataranService, PENATARAN_SCHEMA_VERSION } from '../../js/services/penataran.service.js?v=2026.8';
+import {
+    PenataranService,
+    PENATARAN_SCHEMA_VERSION,
+    getCurrentPenataranYear
+} from '../../js/services/penataran.service.js?v=2026.9';
 import { SchoolService } from '../../js/services/school.service.js';
 import { APP_CONFIG } from '../../js/config/app.config.js';
 
+const initialActiveYear = getCurrentPenataranYear();
 let radarChartInstance = null;
 let autoSaveTimeout = null;
 let guruCertDebounceTimeout = null;
-let selectedGuruCertViewYear = new Date().getFullYear() - 1;
-let availableGuruCertYears = [new Date().getFullYear(), new Date().getFullYear() - 1];
+let hasCurrentYearRecord = false;
+let selectedGuruCertViewYear = initialActiveYear - 1;
+let availableGuruCertYears = [initialActiveYear, initialActiveYear - 1];
 let latestGuruCertStats = {
     blocked: true,
     reason: 'BIL_GURU_ZERO',
-    targetYear: new Date().getFullYear() - 1,
-    evaluationYear: new Date().getFullYear() - 1,
+    targetYear: initialActiveYear - 1,
+    evaluationYear: initialActiveYear - 1,
     isEvaluationYear: true,
     bilGuru: 0,
     totalCertCount: 0,
@@ -122,6 +128,8 @@ async function initPenataran() {
         return;
     }
 
+    const activeYear = getCurrentPenataranYear();
+    setTextById('displayTahunPenataran', activeYear);
     toggleLoadingLocal(true);
 
     try {
@@ -189,10 +197,11 @@ async function initPenataran() {
         });
         document.getElementById('bilMurid').addEventListener('input', () => calculateScore());
 
-        const existingReport = await PenataranService.getBySchool(kodSekolah);
+        const existingReport = await PenataranService.getBySchool(kodSekolah, activeYear);
+        const sb = document.getElementById('statusBar');
+        const slu = document.getElementById('statusLastUpdate');
         if (existingReport) {
-            const sb = document.getElementById('statusBar');
-            const slu = document.getElementById('statusLastUpdate');
+            hasCurrentYearRecord = true;
             if (sb) sb.classList.remove('hidden');
             if (slu) slu.textContent = new Date(existingReport.updated_at).toLocaleString('ms-MY');
 
@@ -207,6 +216,9 @@ async function initPenataran() {
             if (dimData && dimData.jawapan) {
                 hydrateSavedAnswers(dimData.jawapan);
             }
+        } else {
+            hasCurrentYearRecord = false;
+            if (sb) sb.classList.add('hidden');
         }
 
         await refreshGuruCertifications(kodSekolah, false);
@@ -500,7 +512,7 @@ function toggleBukanPpdmFields(show) {
 
 async function refreshGuruCertifications(kodSekolah, notifyUserOnZero = false) {
     const bilGuru = getIntInputValue('bilGuru') || 0;
-    const currentYear = new Date().getFullYear();
+    const currentYear = getCurrentPenataranYear();
     const evaluationYear = currentYear - 1;
 
     try {
@@ -563,7 +575,7 @@ async function handleGuruCertYearChange(newYear) {
     if (Number.isNaN(parsedYear)) return;
 
     selectedGuruCertViewYear = parsedYear;
-    const currentYear = new Date().getFullYear();
+    const currentYear = getCurrentPenataranYear();
     const evaluationYear = currentYear - 1;
     const bilGuru = getIntInputValue('bilGuru') || 0;
     const kodSekolahEl = document.getElementById('kodSekolah');
@@ -611,7 +623,7 @@ function renderGuruCertSummaryUI(stats, notifyUserOnZero) {
     if (!container) return;
     clearElement(container);
 
-    const currentYear = new Date().getFullYear();
+    const currentYear = getCurrentPenataranYear();
     const evaluationYear = stats.evaluationYear || (currentYear - 1);
     const activeViewYear = stats.targetYear || selectedGuruCertViewYear || evaluationYear;
     const isEvalYear = activeViewYear === evaluationYear;
@@ -1020,6 +1032,7 @@ async function triggerAutoSave(calcResult) {
     const kodSekolah = document.getElementById('kodSekolah').value;
     const namaSekolah = document.getElementById('namaSekolah').value;
     if (!kodSekolah) return;
+    const activeYear = getCurrentPenataranYear();
 
     showAutoSaveIndicator(true);
 
@@ -1062,6 +1075,7 @@ async function triggerAutoSave(calcResult) {
     const payload = {
         kod_sekolah: kodSekolah,
         nama_sekolah: namaSekolah,
+        tahun: activeYear,
         bil_guru: bilGuru,
         bil_murid: bilMurid,
         jumlah_skor: calcResult.total,
@@ -1072,6 +1086,7 @@ async function triggerAutoSave(calcResult) {
 
     try {
         await PenataranService.submitReport(payload);
+        hasCurrentYearRecord = true;
         const slu = document.getElementById('statusLastUpdate');
         const sb = document.getElementById('statusBar');
         if (sb) sb.classList.remove('hidden');
@@ -1136,7 +1151,10 @@ window.switchTab = function(tabId, navElement) {
     }
     
     clearTimeout(autoSaveTimeout);
-    triggerAutoSave(calculateScore(true));
+    const currentCalc = calculateScore(true);
+    if (currentCalc.answeredCount > 0 || hasCurrentYearRecord) {
+        triggerAutoSave(currentCalc);
+    }
 }
 
 function buildReviewRows(answers) {
@@ -1290,9 +1308,11 @@ function updateRadarChart(scores) {
 }
 
 window.generatePDF = function() {
+    const activeYear = getCurrentPenataranYear();
     setTextById('pdf-namaSekolah', document.getElementById('namaSekolah').value || "-");
     setTextById('pdf-kodSekolah', document.getElementById('kodSekolah').value || "-");
     setTextById('pdf-tarikh', new Date().toLocaleDateString('ms-MY', { day: '2-digit', month: 'long', year: 'numeric' }));
+    setTextById('pdf-tahun', activeYear);
     
     const calc = calculateScore(true);
     setTextById('pdf-skor', `${calc.total} / ${calc.maxScore}`);
@@ -1330,7 +1350,7 @@ window.generatePDF = function() {
     
     html2pdf().set({ 
         margin: 10, 
-        filename: `Laporan_Penataran_Digital_${kodSek}.pdf`, 
+        filename: `Laporan_Penataran_Digital_${kodSek}_${activeYear}.pdf`, 
         image: { type: 'jpeg', quality: 0.98 }, 
         html2canvas: { scale: 2, useCORS: true }, 
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } 
@@ -1341,7 +1361,18 @@ window.generatePDF = function() {
 }
 
 window.submitForm = async function() {
+    const activeYear = getCurrentPenataranYear();
     const calc = calculateScore(true);
+    if (calc.answeredCount === 0 && !hasCurrentYearRecord) {
+        Swal.fire({
+            title: 'Borang Tahun Baharu Belum Diisi',
+            text: `Rekod Penataran telah ditetapkan semula bagi tahun ${activeYear}. Sila lengkapkan sekurang-kurangnya satu kriteria situasi semasa sebelum menghantar.`,
+            icon: 'warning',
+            confirmButtonText: 'Baik, Faham',
+            confirmButtonColor: '#d97706'
+        });
+        return;
+    }
     await triggerAutoSave(calc);
 
     if (calc.answeredCount < calc.totalCriteria) {

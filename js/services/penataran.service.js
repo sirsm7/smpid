@@ -58,6 +58,39 @@ async function resolveDbClient() {
     return client || getDatabaseClient();
 }
 
+export function getCurrentPenataranYear(referenceDate = new Date()) {
+    try {
+        const parts = new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'Asia/Kuala_Lumpur',
+            year: 'numeric'
+        }).formatToParts(referenceDate);
+        const yearPart = parts.find((p) => p.type === 'year');
+        const parsed = yearPart ? parseInt(yearPart.value, 10) : NaN;
+        if (!Number.isNaN(parsed) && parsed >= 2020) {
+            return parsed;
+        }
+    } catch {}
+    return referenceDate.getFullYear();
+}
+
+function purgeStalePenataranLocalCache(activeYear = getCurrentPenataranYear()) {
+    if (typeof window === 'undefined' || !window.localStorage) {
+        return;
+    }
+    try {
+        const currentYearTag = String(activeYear);
+        Object.keys(window.localStorage).forEach((key) => {
+            const lowerKey = key.toLowerCase();
+            if (lowerKey.includes('penataran') && !key.includes(currentYearTag)) {
+                const hasOtherYear = /\b20\d{2}\b/.test(key);
+                if (hasOtherYear) {
+                    window.localStorage.removeItem(key);
+                }
+            }
+        });
+    } catch {}
+}
+
 function calculateCertItemPoint(percent, count = 0) {
     if (percent > 70) {
         return 3;
@@ -102,22 +135,22 @@ export function normalizePenataranRecord(record) {
 
     return {
         ...record,
+        tahun: Number(record.tahun) || getCurrentPenataranYear(),
         skor_dimensi: rawDimensi
     };
 }
 
 export const PenataranService = {
-    /**
-     * Menyimpan atau mengemaskini (Upsert) laporan penataran sekolah.
-     * Digunakan secara berterusan oleh enjin Auto-Save di latar belakang.
-     * @param {Object} payload - Data laporan penataran separa atau penuh (Skor, Peratus, Dimensi)
-     */
     async submitReport(payload) {
         const db = await resolveDbClient();
+        const activeYear = getCurrentPenataranYear();
+        purgeStalePenataranLocalCache(activeYear);
         const normalizedPayload = normalizePenataranRecord(payload || {});
+        const targetYear = Number(normalizedPayload.tahun) || activeYear;
         const cleanPayload = {
             ...normalizedPayload,
             kod_sekolah: String(normalizedPayload.kod_sekolah || '').trim().toUpperCase(),
+            tahun: targetYear,
             schema_versi: PENATARAN_SCHEMA_VERSION,
             updated_at: new Date().toISOString()
         };
@@ -126,6 +159,7 @@ export const PenataranService = {
             .from('smpid_penataran_digital')
             .select('id')
             .eq('kod_sekolah', cleanPayload.kod_sekolah)
+            .eq('tahun', targetYear)
             .maybeSingle();
 
         if (checkError) throw checkError;
@@ -135,34 +169,37 @@ export const PenataranService = {
                 .from('smpid_penataran_digital')
                 .update(cleanPayload)
                 .eq('id', existing.id);
-                
+
             if (error) throw error;
-            return { success: true, action: 'UPDATED' };
+            return { success: true, action: 'UPDATED', tahun: targetYear };
         } else {
             const { error } = await db
                 .from('smpid_penataran_digital')
                 .insert([cleanPayload]);
-                
+
             if (error) throw error;
-            return { success: true, action: 'INSERTED' };
+            return { success: true, action: 'INSERTED', tahun: targetYear };
         }
     },
 
-    async getBySchool(kodSekolah) {
+    async getBySchool(kodSekolah, targetYear = null) {
         const db = await resolveDbClient();
+        const resolvedYear = Number(targetYear) || getCurrentPenataranYear();
+        purgeStalePenataranLocalCache(resolvedYear);
         const normalizedKod = String(kodSekolah || '').trim().toUpperCase();
         const { data, error } = await db
             .from('smpid_penataran_digital')
             .select('*')
             .eq('kod_sekolah', normalizedKod)
+            .eq('tahun', resolvedYear)
             .maybeSingle();
 
         if (error) throw error;
         return normalizePenataranRecord(data);
     },
 
-    async getGuruCertAvailableYears(kodSekolah, currentYear = new Date().getFullYear()) {
-        const currYear = Number(currentYear) || new Date().getFullYear();
+    async getGuruCertAvailableYears(kodSekolah, currentYear = getCurrentPenataranYear()) {
+        const currYear = Number(currentYear) || getCurrentPenataranYear();
         const evalYear = currYear - 1;
         const yearSet = new Set([currYear, evalYear]);
 
@@ -189,9 +226,9 @@ export const PenataranService = {
         return Array.from(yearSet).sort((a, b) => b - a);
     },
 
-    async getGuruCertStatsByYear(kodSekolah, bilGuru, targetYear, currentYear = new Date().getFullYear()) {
+    async getGuruCertStatsByYear(kodSekolah, bilGuru, targetYear, currentYear = getCurrentPenataranYear()) {
         const totalGuru = Number(bilGuru) || 0;
-        const currYear = Number(currentYear) || new Date().getFullYear();
+        const currYear = Number(currentYear) || getCurrentPenataranYear();
         const evaluationYear = currYear - 1;
         const resolvedYear = Number(targetYear) || evaluationYear;
 
@@ -277,24 +314,57 @@ export const PenataranService = {
         };
     },
 
-    async getGuruCertStatsPreviousYear(kodSekolah, bilGuru, currentYear = new Date().getFullYear()) {
-        const currYear = Number(currentYear) || new Date().getFullYear();
+    async getGuruCertStatsPreviousYear(kodSekolah, bilGuru, currentYear = getCurrentPenataranYear()) {
+        const currYear = Number(currentYear) || getCurrentPenataranYear();
         return this.getGuruCertStatsByYear(kodSekolah, bilGuru, currYear - 1, currYear);
     },
 
-    async getAll() {
+    async getAvailableYears() {
         const db = await resolveDbClient();
+        const activeYear = getCurrentPenataranYear();
+        const yearSet = new Set([activeYear]);
         const { data, error } = await db
             .from('smpid_penataran_digital')
-            .select('*')
-            .order('jumlah_skor', { ascending: false });
+            .select('tahun');
+
+        if (error) throw error;
+        (Array.isArray(data) ? data : []).forEach((row) => {
+            const parsed = parseInt(row.tahun, 10);
+            if (!Number.isNaN(parsed) && parsed >= 2020 && parsed <= activeYear + 1) {
+                yearSet.add(parsed);
+            }
+        });
+        return Array.from(yearSet).sort((a, b) => b - a);
+    },
+
+    async getAll(targetYear = null) {
+        const db = await resolveDbClient();
+        const activeYear = getCurrentPenataranYear();
+        purgeStalePenataranLocalCache(activeYear);
+        let query = db
+            .from('smpid_penataran_digital')
+            .select('*');
+
+        if (String(targetYear || '').toUpperCase() === 'ALL') {
+            query = query
+                .order('tahun', { ascending: false })
+                .order('jumlah_skor', { ascending: false });
+        } else {
+            const resolvedYear = Number(targetYear) || activeYear;
+            query = query
+                .eq('tahun', resolvedYear)
+                .order('jumlah_skor', { ascending: false });
+        }
+
+        const { data, error } = await query;
 
         if (error) throw error;
         return Array.isArray(data) ? data.map(normalizePenataranRecord) : [];
     },
 
-    async deleteRecord(kodSekolah, recordId = null) {
+    async deleteRecord(kodSekolah, recordId = null, targetYear = null) {
         const db = await resolveDbClient();
+        const resolvedYear = Number(targetYear) || getCurrentPenataranYear();
         const isFirstObj = kodSekolah && typeof kodSekolah === 'object';
         const isSecondObj = recordId && typeof recordId === 'object';
         const rawKod = isFirstObj
@@ -337,7 +407,7 @@ export const PenataranService = {
             } else if (cleanRecordId) {
                 deleteQuery = deleteQuery.eq('id', cleanRecordId);
             } else {
-                deleteQuery = deleteQuery.eq('kod_sekolah', cleanKod);
+                deleteQuery = deleteQuery.eq('kod_sekolah', cleanKod).eq('tahun', resolvedYear);
             }
 
             const { data: deletedRows, error: delError } = await deleteQuery.select('id');
@@ -364,7 +434,7 @@ export const PenataranService = {
             if (cleanRecordId) {
                 verifyQuery = verifyQuery.eq('id', cleanRecordId);
             } else {
-                verifyQuery = verifyQuery.eq('kod_sekolah', cleanKod);
+                verifyQuery = verifyQuery.eq('kod_sekolah', cleanKod).eq('tahun', resolvedYear);
             }
             const { data: remainingRows, error: verifyError } = await verifyQuery;
             if (verifyError) throw verifyError;
@@ -397,7 +467,7 @@ export const PenataranService = {
         };
     },
 
-    async resetSchoolRecord(kodSekolah, recordId = null) {
-        return this.deleteRecord(kodSekolah, recordId);
+    async resetSchoolRecord(kodSekolah, recordId = null, targetYear = null) {
+        return this.deleteRecord(kodSekolah, recordId, targetYear);
     }
 };

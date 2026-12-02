@@ -2,13 +2,21 @@ import { envReady } from "../config/config.js";
 import { APP_CONFIG } from "../config/app.config.js";
 import { initDatabaseClient } from "../core/db.js";
 import { RealtimeManager } from "../core/realtime.js";
-import { PenataranService, PENATARAN_SCHEMA_VERSION, TARGET_GURU_CERTIFICATES } from "../services/penataran.service.js?v=2026.8";
+import {
+  PenataranService,
+  PENATARAN_SCHEMA_VERSION,
+  TARGET_GURU_CERTIFICATES,
+  getCurrentPenataranYear
+} from "../services/penataran.service.js?v=2026.9";
 import { toggleLoading } from "../core/helpers.js";
 
+let lastKnownCurrentYear = getCurrentPenataranYear();
 let masterPenataranList = [];
 let filteredPenataranList = [];
 let activePenataranFilter = "ALL";
 let activeDaerahPenataran = "ALL";
+let activeTahunPenataran = lastKnownCurrentYear;
+let availableTahunPenataran = [lastKnownCurrentYear];
 let purataSemasa = 0;
 let realtimeSubscribed = false;
 let deleteBusy = false;
@@ -91,6 +99,15 @@ function mapAndScopePenataranData(rawList) {
   return mapped;
 }
 
+function syncActiveYearRollover() {
+  const currentYear = getCurrentPenataranYear();
+  if (currentYear !== lastKnownCurrentYear) {
+    lastKnownCurrentYear = currentYear;
+    activeTahunPenataran = currentYear;
+  }
+  return currentYear;
+}
+
 async function silentRefreshPenataran() {
   if (!document.getElementById("tbodyAdminPenataran")) {
     return;
@@ -98,7 +115,15 @@ async function silentRefreshPenataran() {
   try {
     await envReady;
     await initDatabaseClient();
-    const dataRaw = await PenataranService.getAll();
+    const nowYear = syncActiveYearRollover();
+    const [dataRaw, yearsList] = await Promise.all([
+      PenataranService.getAll(activeTahunPenataran),
+      PenataranService.getAvailableYears()
+    ]);
+    availableTahunPenataran =
+      Array.isArray(yearsList) && yearsList.length > 0 ? yearsList : [nowYear];
+    const userRole = localStorage.getItem(APP_CONFIG.SESSION.USER_ROLE);
+    renderDaerahDropdownPenataran(userRole);
     masterPenataranList = mapAndScopePenataranData(dataRaw);
     window.applyFilterPenataran();
   } catch {}
@@ -113,7 +138,7 @@ function ensureRealtimeSync() {
   RealtimeManager.subscribeTable({
     key: "admin_penataran_digital",
     table: "smpid_penataran_digital",
-    primaryKey: "kod_sekolah",
+    primaryKey: "id",
     cacheStore: "query_cache",
     cachePrefix: "penataran",
     onChange: async () => {
@@ -144,7 +169,13 @@ window.muatSenaraiPenataran = async function () {
     await envReady;
     await initDatabaseClient();
 
-    const dataRaw = await PenataranService.getAll();
+    const nowYear = syncActiveYearRollover();
+    const [dataRaw, yearsList] = await Promise.all([
+      PenataranService.getAll(activeTahunPenataran),
+      PenataranService.getAvailableYears()
+    ]);
+    availableTahunPenataran =
+      Array.isArray(yearsList) && yearsList.length > 0 ? yearsList : [nowYear];
     const userRole = localStorage.getItem(APP_CONFIG.SESSION.USER_ROLE);
 
     masterPenataranList = mapAndScopePenataranData(dataRaw);
@@ -168,7 +199,42 @@ function renderDaerahDropdownPenataran(userRole) {
     return;
   }
 
+  container.className = "flex flex-col sm:flex-row items-center gap-2 w-full md:w-auto";
   clearElement(container);
+
+  const currentYear = getCurrentPenataranYear();
+  const yearSelect = document.createElement("select");
+  yearSelect.id = "filterTahunPenataran";
+  yearSelect.className =
+    "w-full md:w-48 min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-bold outline-none focus:border-sky-500 bg-white text-slate-700 shadow-sm";
+
+  const yearFragment = document.createDocumentFragment();
+  const sortedYears = [...new Set([currentYear, ...availableTahunPenataran])].sort(
+    (a, b) => b - a
+  );
+
+  sortedYears.forEach((yr) => {
+    const opt = document.createElement("option");
+    opt.value = String(yr);
+    opt.textContent =
+      yr === currentYear ? `TAHUN ${yr} (TERKINI)` : `ARKIB TAHUN ${yr}`;
+    yearFragment.appendChild(opt);
+  });
+
+  const allYearsOpt = document.createElement("option");
+  allYearsOpt.value = "ALL";
+  allYearsOpt.textContent = "SEMUA TAHUN";
+  yearFragment.appendChild(allYearsOpt);
+
+  yearSelect.appendChild(yearFragment);
+  yearSelect.value =
+    String(activeTahunPenataran).toUpperCase() === "ALL"
+      ? "ALL"
+      : String(activeTahunPenataran);
+  yearSelect.addEventListener("change", (e) => {
+    window.setTahunPenataran(e.target.value);
+  });
+  container.appendChild(yearSelect);
 
   if (["SUPER_ADMIN", "JPNMEL"].includes(userRole)) {
     const select = document.createElement("select");
@@ -201,6 +267,13 @@ function renderDaerahDropdownPenataran(userRole) {
     container.appendChild(select);
   }
 }
+
+window.setTahunPenataran = function (tahun) {
+  const raw = String(tahun || "").trim().toUpperCase();
+  activeTahunPenataran =
+    raw === "ALL" ? "ALL" : parseInt(raw, 10) || getCurrentPenataranYear();
+  window.muatSenaraiPenataran();
+};
 
 window.setDaerahPenataran = function (daerah) {
   activeDaerahPenataran = daerah || "ALL";
@@ -390,6 +463,11 @@ function renderJadualPenataran() {
     const metaRow = document.createElement("div");
     metaRow.className = "flex flex-wrap items-center gap-2 mt-1.5";
 
+    const tahunSpan = document.createElement("span");
+    tahunSpan.className =
+      "text-[9px] font-black px-2 py-0.5 rounded border border-sky-200 bg-sky-50 text-sky-700 uppercase";
+    tahunSpan.textContent = `TAHUN ${item.tahun || getCurrentPenataranYear()}`;
+
     const daerahSpan = document.createElement("span");
     daerahSpan.className =
       "text-[9px] font-bold px-2 py-0.5 rounded border border-slate-200 bg-slate-50 text-slate-500 uppercase";
@@ -400,6 +478,7 @@ function renderJadualPenataran() {
     dateSpan.appendChild(createIcon("far fa-clock mr-1"));
     dateSpan.appendChild(document.createTextNode(` Diserah: ${dateStr}`));
 
+    metaRow.appendChild(tahunSpan);
     metaRow.appendChild(daerahSpan);
     metaRow.appendChild(dateSpan);
     tdSchool.appendChild(schoolDiv);
@@ -450,7 +529,7 @@ function renderJadualPenataran() {
     viewBtn.title = "Semak Butiran Pengurusan Digital Sekolah";
     viewBtn.appendChild(createIcon("fas fa-eye"));
     viewBtn.addEventListener("click", () => {
-      window.paparButiranPenataran(item.kod_sekolah);
+      window.paparButiranPenataran(item.kod_sekolah, item.id);
     });
 
     const delBtn = document.createElement("button");
@@ -854,8 +933,11 @@ function renderDetailSpiderChart(canvasEl, breakdown) {
   });
 }
 
-window.paparButiranPenataran = function (kod) {
-  const item = masterPenataranList.find((r) => r.kod_sekolah === kod);
+window.paparButiranPenataran = function (kod, recordId = null) {
+  const item =
+    (recordId
+      ? masterPenataranList.find((r) => String(r.id) === String(recordId))
+      : null) || masterPenataranList.find((r) => r.kod_sekolah === kod);
   if (!item) {
     return;
   }
@@ -1126,7 +1208,7 @@ window.paparButiranPenataran = function (kod) {
   wrapper.appendChild(certSection);
 
   showAlert({
-    title: `${item.nama_sekolah || item.kod_sekolah} (${item.kod_sekolah})`,
+    title: `${item.nama_sekolah || item.kod_sekolah} (${item.kod_sekolah}) • Tahun ${item.tahun || getCurrentPenataranYear()}`,
     html: wrapper,
     width: "840px",
     confirmButtonText: "Tutup",
@@ -1157,6 +1239,12 @@ window.padamRekodPenataran = async function (kod, recordId = null) {
       (normalizedKod && String(r.kod_sekolah || "").trim().toUpperCase() === normalizedKod)
   );
   const resolvedRecordId = rawId || (matchedItem ? matchedItem.id : null);
+  const resolvedTargetYear =
+    matchedItem && matchedItem.tahun
+      ? Number(matchedItem.tahun)
+      : activeTahunPenataran === "ALL"
+        ? getCurrentPenataranYear()
+        : Number(activeTahunPenataran) || getCurrentPenataranYear();
   const displayKod = normalizedKod || (matchedItem && matchedItem.kod_sekolah ? String(matchedItem.kod_sekolah).trim().toUpperCase() : "REKOD");
   const schoolTitle = matchedItem && matchedItem.nama_sekolah ? `${matchedItem.nama_sekolah} (${displayKod})` : displayKod;
 
@@ -1180,12 +1268,18 @@ window.padamRekodPenataran = async function (kod, recordId = null) {
   try {
     await envReady;
     await initDatabaseClient();
-    await PenataranService.resetSchoolRecord(displayKod === "REKOD" ? "" : displayKod, resolvedRecordId);
+    await PenataranService.resetSchoolRecord(
+      displayKod === "REKOD" ? "" : displayKod,
+      resolvedRecordId,
+      resolvedTargetYear
+    );
 
     masterPenataranList = masterPenataranList.filter((r) => {
-      const sameId = resolvedRecordId && String(r.id) === String(resolvedRecordId);
+      if (resolvedRecordId) {
+        return String(r.id) !== String(resolvedRecordId);
+      }
       const sameKod = displayKod !== "REKOD" && String(r.kod_sekolah || "").trim().toUpperCase() === displayKod;
-      return !sameId && !sameKod;
+      return !sameKod;
     });
     window.applyFilterPenataran();
     toggleLoading(false);
@@ -1222,7 +1316,7 @@ window.eksportPenataranCSV = function () {
   }
 
   let csvContent =
-    `BIL,KOD SEKOLAH,NAMA SEKOLAH,DAERAH,BIL GURU,BIL MURID,TARIKH SERAHAN,SKOR PENYELARAS ICT (MAX 15),SKOR ADMIN DELIMA (MAX 15),SKOR PPDM (MAX 9),SKOR DCS (MAX 3),SKOR PROGRAM PENSIJILAN (MAX 3),SKOR KEISTIMEWAAN SEKOLAH (MAX 9),JUMLAH MATA PENSIJILAN,PERATUS MATA PENSIJILAN (%),JUMLAH SKOR (MAX 54),PERATUS,PENARAFAN BINTANG,${TARGET_GURU_CERTIFICATES.map((c) => `"${c}"`).join(",")}\n`;
+    `BIL,TAHUN,KOD SEKOLAH,NAMA SEKOLAH,DAERAH,BIL GURU,BIL MURID,TARIKH SERAHAN,SKOR PENYELARAS ICT (MAX 15),SKOR ADMIN DELIMA (MAX 15),SKOR PPDM (MAX 9),SKOR DCS (MAX 3),SKOR PROGRAM PENSIJILAN (MAX 3),SKOR KEISTIMEWAAN SEKOLAH (MAX 9),JUMLAH MATA PENSIJILAN,PERATUS MATA PENSIJILAN (%),JUMLAH SKOR (MAX 54),PERATUS,PENARAFAN BINTANG,${TARGET_GURU_CERTIFICATES.map((c) => `"${c}"`).join(",")}\n`;
 
   const senaraiKodPPD = APP_CONFIG.PPD_MAPPING
     ? Object.keys(APP_CONFIG.PPD_MAPPING)
@@ -1259,6 +1353,7 @@ window.eksportPenataranCSV = function () {
 
     const row = [
       index + 1,
+      s.tahun || getCurrentPenataranYear(),
       s.kod_sekolah || "",
       cleanNama,
       s.daerah || "",
@@ -1286,7 +1381,7 @@ window.eksportPenataranCSV = function () {
   try {
     const link = document.createElement("a");
     link.href = url;
-    link.download = `Pemantauan_Penataran_Digital_${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `Pemantauan_Penataran_Digital_${activeTahunPenataran}_${new Date().toISOString().slice(0, 10)}.csv`;
     link.style.display = "none";
     document.body.appendChild(link);
     link.click();
