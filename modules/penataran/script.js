@@ -5,7 +5,7 @@
  * KEMASKINI: Logik Daerah Dinamik disuntik pada Initialization.
  */
 
-import { PenataranService, PENATARAN_SCHEMA_VERSION } from '../../js/services/penataran.service.js?v=2026.7';
+import { PenataranService, PENATARAN_SCHEMA_VERSION } from '../../js/services/penataran.service.js?v=2026.8';
 import { SchoolService } from '../../js/services/school.service.js';
 import { APP_CONFIG } from '../../js/config/app.config.js';
 
@@ -706,13 +706,12 @@ function renderGuruCertSummaryUI(stats, notifyUserOnZero) {
         stats.totalCertCount ?? (stats.breakdown || []).reduce((sum, item) => sum + (Number(item.jumlah) || 0), 0)
     );
     const evalTotalPoints = Number(latestGuruCertStats.totalPoints ?? 0);
-    const evalMaxPoints = Number(latestGuruCertStats.maxPoints ?? 51);
 
     const metaP = document.createElement('p');
     metaP.className = 'text-xs text-slate-600 font-medium leading-relaxed';
     metaP.textContent = isEvalYear
-        ? `Kiraan automatik rekod pensijilan GURU tahun ${activeViewYear} (Tahun Penilaian Rasmi) bagi ${stats.bilGuru} orang guru. Jumlah mata terkumpul 17 pensijilan: ${totalPoints} / ${maxPoints} mata (${pointsPercent.toFixed(2)}%) — Markah Penilaian: ${stats.score} / 3.`
-        : `Paparan kemajuan rekod pensijilan GURU tahun ${activeViewYear} bagi ${stats.bilGuru} orang guru. Jumlah mata terkumpul tahun ${activeViewYear}: ${totalPoints} / ${maxPoints} mata (${pointsPercent.toFixed(2)}%) — Simulasi: ${stats.score} / 3. Markah penilaian rasmi kekal dikira daripada tahun ${evaluationYear}: ${evalTotalPoints} / ${evalMaxPoints} mata (${latestGuruCertStats.score} / 3).`;
+        ? `Kiraan automatik rekod pensijilan GURU tahun ${activeViewYear} (Tahun Penilaian Rasmi) bagi ${stats.bilGuru} orang guru. Jumlah mata terkumpul 17 pensijilan: ${totalPoints} mata (Julat: 1–4 = 1, 5–9 = 2, ≥10 = 3) — Markah Penilaian: ${stats.score} / 3.`
+        : `Paparan kemajuan rekod pensijilan GURU tahun ${activeViewYear} bagi ${stats.bilGuru} orang guru. Jumlah mata terkumpul tahun ${activeViewYear}: ${totalPoints} mata (Julat: 1–4 = 1, 5–9 = 2, ≥10 = 3) — Simulasi: ${stats.score} / 3. Markah penilaian rasmi kekal dikira daripada tahun ${evaluationYear}: ${evalTotalPoints} mata (${latestGuruCertStats.score} / 3).`;
     container.appendChild(metaP);
 
     const tableWrap = document.createElement('div');
@@ -782,7 +781,7 @@ function renderGuruCertSummaryUI(stats, notifyUserOnZero) {
 
     const tdFootPoints = document.createElement('td');
     tdFootPoints.className = 'px-4 py-2.5 text-center text-emerald-700';
-    tdFootPoints.textContent = `${totalPoints} / ${maxPoints} (${stats.score} Markah)`;
+    tdFootPoints.textContent = `${totalPoints} Mata (${stats.score} / 3 Markah)`;
 
     footTr.appendChild(tdFootLabel);
     footTr.appendChild(tdFootCount);
@@ -1183,12 +1182,11 @@ function buildReviewRows(answers) {
     });
 
     const evalTotalPoints = Number(latestGuruCertStats.totalPoints ?? 0);
-    const evalMaxPoints = Number(latestGuruCertStats.maxPoints ?? 51);
     rows.push({
         title: `Program Pensijilan — Pensijilan Guru Tahun Sebelum (${latestGuruCertStats.targetYear})`,
         status: latestGuruCertStats.blocked
             ? 'BILANGAN GURU = 0 (PERLU KEMASKINI)'
-            : `${evalTotalPoints} / ${evalMaxPoints} Mata (${latestGuruCertStats.bilGuru} guru | Markah ${latestGuruCertStats.score}/3)`
+            : `${evalTotalPoints} Mata (${latestGuruCertStats.bilGuru} guru | Markah ${latestGuruCertStats.score}/3)`
     });
 
     const lamanOpt = LAMAN_RASMI_OPTIONS.find((o) => o.value === answers.laman_rasmi_sekolah);

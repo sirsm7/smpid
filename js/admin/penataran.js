@@ -2,7 +2,7 @@ import { envReady } from "../config/config.js";
 import { APP_CONFIG } from "../config/app.config.js";
 import { initDatabaseClient } from "../core/db.js";
 import { RealtimeManager } from "../core/realtime.js";
-import { PenataranService, PENATARAN_SCHEMA_VERSION, TARGET_GURU_CERTIFICATES } from "../services/penataran.service.js?v=2026.7";
+import { PenataranService, PENATARAN_SCHEMA_VERSION, TARGET_GURU_CERTIFICATES } from "../services/penataran.service.js?v=2026.8";
 import { toggleLoading } from "../core/helpers.js";
 
 let masterPenataranList = [];
@@ -575,7 +575,7 @@ function resolveCertMethod3Summary(certStats) {
       : maxPoints > 0
         ? Number(((totalPoints / maxPoints) * 100).toFixed(2))
         : 0;
-  const score = totalPoints >= 35 ? 3 : totalPoints >= 18 ? 2 : totalPoints >= 1 ? 1 : 0;
+  const score = totalPoints >= 10 ? 3 : totalPoints >= 5 ? 2 : totalPoints >= 1 ? 1 : 0;
 
   return {
     blocked: false,
@@ -641,7 +641,7 @@ function buildDetailItemList(jawapan, certStats) {
     [
       "Program Pensijilan — Pensijilan Guru Tahun Sebelum",
       !certSummary.blocked
-        ? `${certSummary.totalPoints} / ${certSummary.maxPoints} Mata (${certSummary.bilGuru} guru | Markah ${certSummary.score}/3)`
+        ? `${certSummary.totalPoints} Mata (${certSummary.bilGuru} guru | Markah ${certSummary.score}/3)`
         : "Bilangan Guru = 0 (Tiada Kiraan)"
     ],
     [
@@ -1024,7 +1024,7 @@ window.paparButiranPenataran = function (kod) {
     "px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-black uppercase tracking-wider";
   certHeaderMedian.textContent =
     !certSummary.blocked
-      ? `Jumlah Mata: ${certSummary.totalPoints} / ${certSummary.maxPoints} (${certSummary.pointsPercent.toFixed(2)}% | Markah ${certSummary.score}/3 | ${certSummary.bilGuru} Guru)`
+      ? `Jumlah Mata: ${certSummary.totalPoints} Mata (Julat: 1–4 = 1, 5–9 = 2, ≥10 = 3 | Markah ${certSummary.score}/3 | ${certSummary.bilGuru} Guru)`
       : "Bilangan Guru = 0 (Tiada Kiraan)";
 
   certHeaderBar.appendChild(certHeaderTitle);
@@ -1112,7 +1112,7 @@ window.paparButiranPenataran = function (kod) {
 
   const tdCertFootPoints = document.createElement("td");
   tdCertFootPoints.className = "px-3 py-2.5 text-center text-emerald-700";
-  tdCertFootPoints.textContent = `${certSummary.totalPoints} / ${certSummary.maxPoints} (${certSummary.score} Markah)`;
+  tdCertFootPoints.textContent = `${certSummary.totalPoints} Mata (${certSummary.score} / 3 Markah)`;
 
   certFootTr.appendChild(tdCertFootLabel);
   certFootTr.appendChild(tdCertFootCount);
@@ -1222,7 +1222,7 @@ window.eksportPenataranCSV = function () {
   }
 
   let csvContent =
-    `BIL,KOD SEKOLAH,NAMA SEKOLAH,DAERAH,BIL GURU,BIL MURID,TARIKH SERAHAN,SKOR PENYELARAS ICT (MAX 15),SKOR ADMIN DELIMA (MAX 15),SKOR PPDM (MAX 9),SKOR DCS (MAX 3),SKOR PROGRAM PENSIJILAN (MAX 3),SKOR KEISTIMEWAAN SEKOLAH (MAX 9),JUMLAH MATA PENSIJILAN (MAX 51),PERATUS MATA PENSIJILAN (%),JUMLAH SKOR (MAX 54),PERATUS,PENARAFAN BINTANG,${TARGET_GURU_CERTIFICATES.map((c) => `"${c}"`).join(",")}\n`;
+    `BIL,KOD SEKOLAH,NAMA SEKOLAH,DAERAH,BIL GURU,BIL MURID,TARIKH SERAHAN,SKOR PENYELARAS ICT (MAX 15),SKOR ADMIN DELIMA (MAX 15),SKOR PPDM (MAX 9),SKOR DCS (MAX 3),SKOR PROGRAM PENSIJILAN (MAX 3),SKOR KEISTIMEWAAN SEKOLAH (MAX 9),JUMLAH MATA PENSIJILAN,PERATUS MATA PENSIJILAN (%),JUMLAH SKOR (MAX 54),PERATUS,PENARAFAN BINTANG,${TARGET_GURU_CERTIFICATES.map((c) => `"${c}"`).join(",")}\n`;
 
   const senaraiKodPPD = APP_CONFIG.PPD_MAPPING
     ? Object.keys(APP_CONFIG.PPD_MAPPING)

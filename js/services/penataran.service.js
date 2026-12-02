@@ -72,10 +72,10 @@ function calculateCertItemPoint(percent, count = 0) {
 }
 
 function calculateCertScoreFromPoints(totalPoints) {
-    if (totalPoints >= 35) {
+    if (totalPoints >= 10) {
         return 3;
     }
-    if (totalPoints >= 18) {
+    if (totalPoints >= 5) {
         return 2;
     }
     if (totalPoints >= 1) {
