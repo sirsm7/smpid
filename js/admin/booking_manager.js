@@ -4,6 +4,7 @@ import { initDatabaseClient } from "../core/db.js";
 import { RealtimeManager } from "../core/realtime.js";
 import { BookingService } from "../services/booking.service.js";
 import { toggleLoading, cleanPhone } from "../core/helpers.js";
+import { createScrollPager } from "../core/scroll-pager.js";
 
 const todayDate = new Date();
 let adminCurrentMonth = todayDate.getMonth();
@@ -454,14 +455,14 @@ function buildBookingAdminLayout() {
   listBanner.appendChild(bannerP);
 
   const listScroll = document.createElement("div");
-  listScroll.className = "overflow-x-auto";
+  listScroll.className = "overflow-x-auto max-h-[600px] overflow-y-auto custom-scrollbar";
 
   const listTable = document.createElement("table");
   listTable.className = "w-full text-sm text-left";
 
   const listThead = document.createElement("thead");
   listThead.className =
-    "bg-slate-50 text-[10px] font-black text-slate-400 uppercase border-b-2 border-slate-100";
+    "bg-slate-50 text-[10px] font-black text-slate-400 uppercase border-b-2 border-slate-100 sticky top-0 z-10";
   const listHeadTr = document.createElement("tr");
 
   [
@@ -1621,31 +1622,31 @@ window.loadAdminBookingList = async function () {
       })
       .sort((a, b) => parseLocalIsoDate(a.tarikh) - parseLocalIsoDate(b.tarikh));
 
-    clearElement(tbody);
-
-    if (masterList.length === 0) {
-      const emptyTr = document.createElement("tr");
-      const emptyTd = document.createElement("td");
-      emptyTd.colSpan = 4;
-      emptyTd.className =
-        "p-24 text-center text-slate-400 font-medium italic bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200";
-      emptyTd.textContent =
-        "Tiada permohonan tempahan atau tarikh dikunci bermula hari ini.";
-      emptyTr.appendChild(emptyTd);
-      tbody.appendChild(emptyTr);
-      return;
-    }
+    const emptyTr = document.createElement("tr");
+    const emptyTd = document.createElement("td");
+    emptyTd.colSpan = 4;
+    emptyTd.className =
+      "p-24 text-center text-slate-400 font-medium italic bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200";
+    emptyTd.textContent =
+      "Tiada permohonan tempahan atau tarikh dikunci bermula hari ini.";
+    emptyTr.appendChild(emptyTd);
 
     const limit = APP_CONFIG.ADMIN_TABLE_LIMIT || 50;
-    const displayList = masterList.slice(0, limit);
-    const fragment = document.createDocumentFragment();
 
-    displayList.forEach((item) => {
-      const dateStr = parseLocalIsoDate(item.tarikh).toLocaleDateString("ms-MY", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric"
-      });
+    createScrollPager({
+      container: tbody,
+      items: masterList,
+      pageSize: limit,
+      mode: "table",
+      colSpan: 4,
+      itemLabel: "permohonan aktif & kunci tarikh",
+      emptyNode: emptyTr,
+      renderItem: (item) => {
+        const dateStr = parseLocalIsoDate(item.tarikh).toLocaleDateString("ms-MY", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric"
+        });
 
       if (item.type === "BOOKING") {
         let masaClass = "bg-purple-100 text-purple-700 border border-purple-200";
@@ -1727,7 +1728,7 @@ window.loadAdminBookingList = async function () {
         tr.appendChild(tdSchool);
         tr.appendChild(tdPic);
         tr.appendChild(tdAction);
-        fragment.appendChild(tr);
+        return tr;
       } else {
         const dateOnly = item.tarikh.split("T")[0];
         const isAll = item.kod_ppd.some((s) => s.startsWith("ALL"));
@@ -1828,34 +1829,17 @@ window.loadAdminBookingList = async function () {
         tr.appendChild(tdInfo);
         tr.appendChild(tdAdmin);
         tr.appendChild(tdAction);
-        fragment.appendChild(tr);
+        return tr;
       }
-    });
-
-    if (masterList.length > limit) {
-      const infoTr = document.createElement("tr");
-      infoTr.className = "bg-amber-50/80 border-t-2 border-amber-200";
-      const infoTd = document.createElement("td");
-      infoTd.colSpan = 4;
-      infoTd.className = "p-3 px-6 text-center text-xs font-bold text-amber-800";
-      infoTd.appendChild(createIcon("fas fa-info-circle text-amber-500 mr-1.5"));
-      infoTd.appendChild(document.createTextNode("Memaparkan "));
-      const bLimit = document.createElement("strong");
-      bLimit.textContent = String(limit);
-      infoTd.appendChild(bLimit);
-      infoTd.appendChild(document.createTextNode(" daripada "));
-      const bTotal = document.createElement("strong");
-      bTotal.textContent = String(masterList.length);
-      infoTd.appendChild(bTotal);
-      infoTd.appendChild(
-        document.createTextNode(" permohonan aktif & kunci tarikh terkini.")
-      );
-      infoTr.appendChild(infoTd);
-      fragment.appendChild(infoTr);
     }
-
-    tbody.appendChild(fragment);
+    });
   } catch {
+    if (
+      tbody.__scrollPagerInstance &&
+      typeof tbody.__scrollPagerInstance.destroy === "function"
+    ) {
+      tbody.__scrollPagerInstance.destroy();
+    }
     clearElement(tbody);
     const errTr = document.createElement("tr");
     const errTd = document.createElement("td");
@@ -1982,6 +1966,12 @@ window.loadAdminBookingAudit = async function () {
     return;
   }
 
+  if (
+    tbody.__scrollPagerInstance &&
+    typeof tbody.__scrollPagerInstance.destroy === "function"
+  ) {
+    tbody.__scrollPagerInstance.destroy();
+  }
   clearElement(tbody);
   const loadTr = document.createElement("tr");
   const loadTd = document.createElement("td");
@@ -2077,6 +2067,12 @@ window.loadAdminBookingAudit = async function () {
     );
     window.filterAudit();
   } catch {
+    if (
+      tbody.__scrollPagerInstance &&
+      typeof tbody.__scrollPagerInstance.destroy === "function"
+    ) {
+      tbody.__scrollPagerInstance.destroy();
+    }
     clearElement(tbody);
     const errTr = document.createElement("tr");
     const errTd = document.createElement("td");
@@ -2141,30 +2137,30 @@ function renderAuditTable() {
     return;
   }
 
-  clearElement(tbody);
-
-  if (filteredAuditBookings.length === 0) {
-    const emptyTr = document.createElement("tr");
-    const emptyTd = document.createElement("td");
-    emptyTd.colSpan = 6;
-    emptyTd.className = "p-12 text-center text-slate-400 font-medium italic bg-slate-50/50";
-    emptyTd.textContent = "Tiada rekod ditemui berdasarkan carian anda.";
-    emptyTr.appendChild(emptyTd);
-    tbody.appendChild(emptyTr);
-    return;
-  }
+  const emptyTr = document.createElement("tr");
+  const emptyTd = document.createElement("td");
+  emptyTd.colSpan = 6;
+  emptyTd.className = "p-12 text-center text-slate-400 font-medium italic bg-slate-50/50";
+  emptyTd.textContent = "Tiada rekod ditemui berdasarkan carian anda.";
+  emptyTr.appendChild(emptyTd);
 
   const limit = APP_CONFIG.ADMIN_TABLE_LIMIT || 50;
-  const displayList = filteredAuditBookings.slice(0, limit);
-  const fragment = document.createDocumentFragment();
 
-  displayList.forEach((item, index) => {
-    const dateObj = new Date(item.tarikh);
-    const dateStr = dateObj.toLocaleDateString("ms-MY", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric"
-    });
+  createScrollPager({
+    container: tbody,
+    items: filteredAuditBookings,
+    pageSize: limit,
+    mode: "table",
+    colSpan: 6,
+    itemLabel: "rekod audit",
+    emptyNode: emptyTr,
+    renderItem: (item, index) => {
+      const dateObj = new Date(item.tarikh);
+      const dateStr = dateObj.toLocaleDateString("ms-MY", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric"
+      });
 
     const isLock = item.type === "LOCK";
     const tr = document.createElement("tr");
@@ -2263,47 +2259,9 @@ function renderAuditTable() {
     tr.appendChild(tdTopic);
     tr.appendChild(tdPic);
     tr.appendChild(tdStatus);
-    fragment.appendChild(tr);
+      return tr;
+    }
   });
-
-  if (filteredAuditBookings.length > limit) {
-    const infoTr = document.createElement("tr");
-    infoTr.className = "bg-amber-50/80 border-t-2 border-amber-200";
-    const infoTd = document.createElement("td");
-    infoTd.colSpan = 6;
-    infoTd.className = "p-3 px-6 text-center text-xs font-bold text-amber-800";
-
-    const flexWrap = document.createElement("div");
-    flexWrap.className = "flex flex-col sm:flex-row items-center justify-between gap-2";
-
-    const leftSpan = document.createElement("span");
-    leftSpan.className = "flex items-center gap-1.5";
-    leftSpan.appendChild(createIcon("fas fa-info-circle text-amber-500 text-sm"));
-    leftSpan.appendChild(document.createTextNode("Memaparkan "));
-    const bLimit = document.createElement("strong");
-    bLimit.textContent = String(limit);
-    leftSpan.appendChild(bLimit);
-    leftSpan.appendChild(document.createTextNode(" daripada "));
-    const bTotal = document.createElement("strong");
-    bTotal.textContent = String(filteredAuditBookings.length);
-    leftSpan.appendChild(bTotal);
-    leftSpan.appendChild(
-      document.createTextNode(" rekod audit. Gunakan carian untuk melihat rekod spesifik.")
-    );
-
-    const rightSpan = document.createElement("span");
-    rightSpan.className =
-      "text-[10px] bg-amber-100 text-amber-800 border border-amber-300 px-3 py-1 rounded-full font-black uppercase tracking-wider";
-    rightSpan.textContent = `Eksport CSV Menyimpan 100% Data (${filteredAuditBookings.length} Rekod)`;
-
-    flexWrap.appendChild(leftSpan);
-    flexWrap.appendChild(rightSpan);
-    infoTd.appendChild(flexWrap);
-    infoTr.appendChild(infoTd);
-    fragment.appendChild(infoTr);
-  }
-
-  tbody.appendChild(fragment);
 }
 
 window.eksportAuditCSV = function () {

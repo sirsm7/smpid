@@ -9,6 +9,7 @@ import {
   getCurrentPenataranYear
 } from "../services/penataran.service.js?v=2026.9";
 import { toggleLoading } from "../core/helpers.js";
+import { createScrollPager } from "../core/scroll-pager.js";
 
 let lastKnownCurrentYear = getCurrentPenataranYear();
 let masterPenataranList = [];
@@ -58,6 +59,12 @@ function showAlert(options) {
 function renderTbodyStatus(tbody, iconClass, text, rowClass) {
   if (!tbody) {
     return;
+  }
+  if (
+    tbody.__scrollPagerInstance &&
+    typeof tbody.__scrollPagerInstance.destroy === "function"
+  ) {
+    tbody.__scrollPagerInstance.destroy();
   }
   clearElement(tbody);
   const tr = document.createElement("tr");
@@ -381,33 +388,34 @@ function renderJadualPenataran() {
     return;
   }
 
-  clearElement(tbody);
-
-  if (filteredPenataranList.length === 0) {
-    renderTbodyStatus(
-      tbody,
-      null,
-      "Tiada rekod penilaian sekolah ditemui.",
-      "p-12 text-center text-slate-400 font-medium italic bg-slate-50/50"
-    );
-    return;
-  }
+  const emptyTr = document.createElement("tr");
+  const emptyTd = document.createElement("td");
+  emptyTd.colSpan = 7;
+  emptyTd.className = "p-12 text-center text-slate-400 font-medium italic bg-slate-50/50";
+  emptyTd.textContent = "Tiada rekod penilaian sekolah ditemui.";
+  emptyTr.appendChild(emptyTd);
 
   const limit = APP_CONFIG.ADMIN_TABLE_LIMIT || 50;
-  const displayList = filteredPenataranList.slice(0, limit);
   const senaraiKodPPD = APP_CONFIG.PPD_MAPPING
     ? Object.keys(APP_CONFIG.PPD_MAPPING)
     : ["M010", "M020", "M030"];
-  const fragment = document.createDocumentFragment();
 
-  displayList.forEach((item, index) => {
-    let displayNama = item.nama_sekolah || item.kod_sekolah || "-";
-    if (senaraiKodPPD.includes(item.kod_sekolah)) {
-      displayNama =
-        APP_CONFIG.PPD_MAPPING && APP_CONFIG.PPD_MAPPING[item.kod_sekolah]
-          ? `PPD ${APP_CONFIG.PPD_MAPPING[item.kod_sekolah]}`
-          : "PEJABAT PENDIDIKAN DAERAH";
-    }
+  createScrollPager({
+    container: tbody,
+    items: filteredPenataranList,
+    pageSize: limit,
+    mode: "table",
+    colSpan: 7,
+    itemLabel: "sekolah",
+    emptyNode: emptyTr,
+    renderItem: (item, index) => {
+      let displayNama = item.nama_sekolah || item.kod_sekolah || "-";
+      if (senaraiKodPPD.includes(item.kod_sekolah)) {
+        displayNama =
+          APP_CONFIG.PPD_MAPPING && APP_CONFIG.PPD_MAPPING[item.kod_sekolah]
+            ? `PPD ${APP_CONFIG.PPD_MAPPING[item.kod_sekolah]}`
+            : "PEJABAT PENDIDIKAN DAERAH";
+      }
 
     const penarafanText = String(item.penarafan || "");
     let starColor = "text-red-500";
@@ -553,47 +561,9 @@ function renderJadualPenataran() {
     tr.appendChild(tdPeratus);
     tr.appendChild(tdStar);
     tr.appendChild(tdAction);
-    fragment.appendChild(tr);
+      return tr;
+    }
   });
-
-  if (filteredPenataranList.length > limit) {
-    const infoTr = document.createElement("tr");
-    infoTr.className = "bg-amber-50/80 border-t-2 border-amber-200";
-    const infoTd = document.createElement("td");
-    infoTd.colSpan = 7;
-    infoTd.className = "p-3 px-6 text-center text-xs font-bold text-amber-800";
-
-    const flexWrap = document.createElement("div");
-    flexWrap.className = "flex flex-col sm:flex-row items-center justify-between gap-2";
-
-    const leftSpan = document.createElement("span");
-    leftSpan.className = "flex items-center gap-1.5";
-    leftSpan.appendChild(createIcon("fas fa-info-circle text-amber-500 text-sm"));
-    leftSpan.appendChild(document.createTextNode("Memaparkan "));
-    const bLimit = document.createElement("strong");
-    bLimit.textContent = String(limit);
-    leftSpan.appendChild(bLimit);
-    leftSpan.appendChild(document.createTextNode(" daripada "));
-    const bTotal = document.createElement("strong");
-    bTotal.textContent = String(filteredPenataranList.length);
-    leftSpan.appendChild(bTotal);
-    leftSpan.appendChild(
-      document.createTextNode(" sekolah. Gunakan carian untuk melihat sekolah spesifik.")
-    );
-
-    const rightSpan = document.createElement("span");
-    rightSpan.className =
-      "text-[10px] bg-amber-100 text-amber-800 border border-amber-300 px-3 py-1 rounded-full font-black uppercase tracking-wider";
-    rightSpan.textContent = `Eksport CSV Menyimpan 100% Data (${filteredPenataranList.length} Rekod)`;
-
-    flexWrap.appendChild(leftSpan);
-    flexWrap.appendChild(rightSpan);
-    infoTd.appendChild(flexWrap);
-    infoTr.appendChild(infoTd);
-    fragment.appendChild(infoTr);
-  }
-
-  tbody.appendChild(fragment);
 }
 
 function resolveCertMethod3Summary(certStats) {

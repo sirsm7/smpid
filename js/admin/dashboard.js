@@ -4,6 +4,7 @@ import { initDatabaseClient } from "../core/db.js";
 import { RealtimeManager } from "../core/realtime.js";
 import { SchoolService } from "../services/school.service.js";
 import { toggleLoading, generateWhatsAppLink } from "../core/helpers.js";
+import { createScrollPager } from "../core/scroll-pager.js";
 
 let dashboardData = [];
 let currentFilteredList = [];
@@ -855,11 +856,10 @@ function renderGrid(data) {
   }
 
   const limit = APP_CONFIG.ADMIN_TABLE_LIMIT || 50;
-  const displayData = data.slice(0, limit);
 
   const outerCard = document.createElement("div");
   outerCard.className =
-    "col-span-full bg-white rounded-3xl border border-slate-200 shadow-xl overflow-x-auto relative";
+    "col-span-full bg-white rounded-3xl border border-slate-200 shadow-xl overflow-x-auto overflow-y-auto max-h-[680px] custom-scrollbar relative";
 
   const table = document.createElement("table");
   table.className =
@@ -911,14 +911,23 @@ function renderGrid(data) {
 
   const tbody = document.createElement("tbody");
   tbody.className = "divide-y divide-slate-100";
-  const rowFragment = document.createDocumentFragment();
+  table.appendChild(tbody);
+  outerCard.appendChild(table);
+  wrapper.appendChild(outerCard);
 
-  displayData.forEach((s, index) => {
-    const tr = document.createElement("tr");
-    const rowClass = s.is_lengkap
-      ? "bg-white hover:bg-emerald-50/30"
-      : "bg-red-50/10 hover:bg-red-50/50";
-    tr.className = `${rowClass} transition-colors group`;
+  createScrollPager({
+    container: tbody,
+    items: data,
+    pageSize: limit,
+    mode: "table",
+    colSpan: 13,
+    itemLabel: "sekolah",
+    renderItem: (s, index) => {
+      const tr = document.createElement("tr");
+      const rowClass = s.is_lengkap
+        ? "bg-white hover:bg-emerald-50/30"
+        : "bg-red-50/10 hover:bg-red-50/50";
+      tr.className = `${rowClass} transition-colors group`;
 
     const tdBil = document.createElement("td");
     tdBil.className =
@@ -1030,46 +1039,9 @@ function renderGrid(data) {
     tr.appendChild(tdWa);
     tr.appendChild(tdEdit);
 
-    rowFragment.appendChild(tr);
+      return tr;
+    }
   });
-
-  tbody.appendChild(rowFragment);
-  table.appendChild(tbody);
-  outerCard.appendChild(table);
-
-  if (data.length > limit) {
-    const infoBar = document.createElement("div");
-    infoBar.className =
-      "p-3 bg-amber-50 border-t border-amber-200 flex flex-col sm:flex-row justify-between items-center px-6 gap-2";
-
-    const leftNote = document.createElement("span");
-    leftNote.className = "text-xs font-bold text-amber-800 flex items-center gap-2";
-    const infoIcon = document.createElement("i");
-    infoIcon.className = "fas fa-info-circle text-amber-500 text-sm";
-    leftNote.appendChild(infoIcon);
-    leftNote.appendChild(document.createTextNode("Memaparkan "));
-    const boldLimit = document.createElement("strong");
-    boldLimit.textContent = String(limit);
-    leftNote.appendChild(boldLimit);
-    leftNote.appendChild(document.createTextNode(" daripada "));
-    const boldTotal = document.createElement("strong");
-    boldTotal.textContent = String(data.length);
-    leftNote.appendChild(boldTotal);
-    leftNote.appendChild(
-      document.createTextNode(" sekolah. Gunakan carian untuk sekolah spesifik.")
-    );
-
-    const rightBadge = document.createElement("span");
-    rightBadge.className =
-      "text-[10px] font-black text-amber-700 uppercase bg-amber-100 px-3 py-1 rounded-full border border-amber-300";
-    rightBadge.textContent = `Eksport CSV Menyimpan 100% Data (${data.length} Rekod)`;
-
-    infoBar.appendChild(leftNote);
-    infoBar.appendChild(rightBadge);
-    outerCard.appendChild(infoBar);
-  }
-
-  wrapper.appendChild(outerCard);
 }
 
 window.viewSchoolProfile = function (kod) {

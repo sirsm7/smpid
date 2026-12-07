@@ -5,6 +5,7 @@ import { RealtimeManager } from "../core/realtime.js";
 import { AchievementService } from "../services/achievement.service.js";
 import { toggleLoading, uploadFileToDrive } from "../core/helpers.js";
 import { populateDropdown } from "../config/dropdowns.js";
+import { createScrollPager } from "../core/scroll-pager.js";
 
 let pencapaianList = [];
 let currentPencapaianFiltered = [];
@@ -800,45 +801,45 @@ window.renderPencapaianTable = function () {
     window.checkBulkStatusPencapaian();
   }
 
-  clearElement(tbody);
+  const emptyTr = document.createElement("tr");
+  const emptyTd = document.createElement("td");
+  emptyTd.colSpan = 9;
+  emptyTd.className = "text-center py-10";
 
-  if (data.length === 0) {
-    const emptyTr = document.createElement("tr");
-    const emptyTd = document.createElement("td");
-    emptyTd.colSpan = 9;
-    emptyTd.className = "text-center py-10";
-
-    const p = document.createElement("p");
-    p.className = "text-slate-400 font-medium italic";
-    const icon = document.createElement("i");
-    icon.className = "fas fa-folder-open text-2xl mb-2 block text-slate-300";
-    p.appendChild(icon);
-    p.appendChild(document.createTextNode("Tiada rekod ditemui untuk kriteria semasa."));
-
-    emptyTd.appendChild(p);
-    emptyTr.appendChild(emptyTd);
-    tbody.appendChild(emptyTr);
-    return;
-  }
+  const emptyP = document.createElement("p");
+  emptyP.className = "text-slate-400 font-medium italic";
+  const emptyIcon = document.createElement("i");
+  emptyIcon.className = "fas fa-folder-open text-2xl mb-2 block text-slate-300";
+  emptyP.appendChild(emptyIcon);
+  emptyP.appendChild(document.createTextNode("Tiada rekod ditemui untuk kriteria semasa."));
+  emptyTd.appendChild(emptyP);
+  emptyTr.appendChild(emptyTd);
 
   const limit = APP_CONFIG.ADMIN_TABLE_LIMIT || 50;
-  const displayData = data.slice(0, limit);
-  const rowFragment = document.createDocumentFragment();
 
-  displayData.forEach((i) => {
-    const tr = document.createElement("tr");
-    tr.className = "hover:bg-slate-50 transition border-b border-slate-100 last:border-0";
+  createScrollPager({
+    container: tbody,
+    items: data,
+    pageSize: limit,
+    mode: "table",
+    colSpan: 9,
+    itemLabel: "rekod pencapaian",
+    emptyNode: emptyTr,
+    renderItem: (i) => {
+      const tr = document.createElement("tr");
+      tr.className = "hover:bg-slate-50 transition border-b border-slate-100 last:border-0";
 
-    const tdCb = document.createElement("td");
-    tdCb.className = "px-4 py-3 text-center border-r border-slate-100 w-12";
-    const cb = document.createElement("input");
-    cb.type = "checkbox";
-    cb.className = "cb-pencapaian w-4 h-4 accent-red-500 cursor-pointer rounded";
-    cb.value = String(i.id);
-    cb.addEventListener("change", () => {
-      window.checkBulkStatusPencapaian();
-    });
-    tdCb.appendChild(cb);
+      const tdCb = document.createElement("td");
+      tdCb.className = "px-4 py-3 text-center border-r border-slate-100 w-12";
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.className = "cb-pencapaian w-4 h-4 accent-red-500 cursor-pointer rounded";
+      cb.value = String(i.id);
+      cb.checked = Boolean(selectAllCb && selectAllCb.checked);
+      cb.addEventListener("change", () => {
+        window.checkBulkStatusPencapaian();
+      });
+      tdCb.appendChild(cb);
 
     const tdKod = document.createElement("td");
     tdKod.className = "px-6 py-4 font-mono text-xs font-bold text-slate-400 w-24";
@@ -1004,49 +1005,14 @@ window.renderPencapaianTable = function () {
     tr.appendChild(tdBukti);
     tr.appendChild(tdAction);
 
-    rowFragment.appendChild(tr);
+      return tr;
+    },
+    onPageRendered: () => {
+      if (typeof window.checkBulkStatusPencapaian === "function") {
+        window.checkBulkStatusPencapaian();
+      }
+    }
   });
-
-  if (data.length > limit) {
-    const infoTr = document.createElement("tr");
-    infoTr.className = "bg-amber-50/80 border-t-2 border-amber-200";
-    const infoTd = document.createElement("td");
-    infoTd.colSpan = 9;
-    infoTd.className = "p-3 px-6 text-center text-xs font-bold text-amber-800";
-
-    const flexWrap = document.createElement("div");
-    flexWrap.className = "flex flex-col sm:flex-row items-center justify-between gap-2";
-
-    const leftSpan = document.createElement("span");
-    leftSpan.className = "flex items-center gap-1.5";
-    const infoIcon = document.createElement("i");
-    infoIcon.className = "fas fa-info-circle text-amber-500 text-sm";
-    leftSpan.appendChild(infoIcon);
-    leftSpan.appendChild(document.createTextNode("Memaparkan "));
-    const boldLimit = document.createElement("strong");
-    boldLimit.textContent = String(limit);
-    leftSpan.appendChild(boldLimit);
-    leftSpan.appendChild(document.createTextNode(" daripada "));
-    const boldTotal = document.createElement("strong");
-    boldTotal.textContent = String(data.length);
-    leftSpan.appendChild(boldTotal);
-    leftSpan.appendChild(
-      document.createTextNode(" rekod pencapaian. Gunakan carian untuk melihat rekod spesifik.")
-    );
-
-    const rightSpan = document.createElement("span");
-    rightSpan.className =
-      "text-[10px] bg-amber-100 text-amber-800 border border-amber-300 px-3 py-1 rounded-full font-black uppercase tracking-wider";
-    rightSpan.textContent = `Eksport CSV Mengandungi 100% Data (${data.length} Rekod)`;
-
-    flexWrap.appendChild(leftSpan);
-    flexWrap.appendChild(rightSpan);
-    infoTd.appendChild(flexWrap);
-    infoTr.appendChild(infoTd);
-    rowFragment.appendChild(infoTr);
-  }
-
-  tbody.appendChild(rowFragment);
 };
 
 function renderTopSchools(data) {
@@ -2606,28 +2572,21 @@ window.renderStandardizeTable = function (list) {
     return;
   }
 
-  clearElement(tbody);
-  const fragment = document.createDocumentFragment();
-
-  if (!Array.isArray(list) || list.length === 0) {
-    const emptyTr = document.createElement("tr");
-    const emptyTd = document.createElement("td");
-    emptyTd.colSpan = 5;
-    emptyTd.className = "text-center py-5 text-slate-400 font-bold";
-    emptyTd.textContent = "Tiada padanan carian.";
-    emptyTr.appendChild(emptyTd);
-    fragment.appendChild(emptyTr);
-    tbody.appendChild(fragment);
-    return;
-  }
-
+  const safeList = Array.isArray(list) ? list : [];
   const limit = APP_CONFIG.ADMIN_TABLE_LIMIT || 50;
-  const displayList = list.slice(0, limit);
 
-  displayList.forEach((item, index) => {
-    const tr = document.createElement("tr");
-    tr.className =
-      "border-b border-slate-100 last:border-0 hover:bg-slate-50 transition-colors";
+  createScrollPager({
+    container: tbody,
+    items: safeList,
+    pageSize: limit,
+    mode: "table",
+    colSpan: 5,
+    itemLabel: "kombinasi data",
+    emptyText: "Tiada padanan carian.",
+    renderItem: (item, index) => {
+      const tr = document.createElement("tr");
+      tr.className =
+        "border-b border-slate-100 last:border-0 hover:bg-slate-50 transition-colors";
 
     const tdBil = document.createElement("td");
     tdBil.className = "text-center font-bold text-xs text-slate-300 p-4 align-top pt-6";
@@ -2732,36 +2691,10 @@ window.renderStandardizeTable = function (list) {
     tr.appendChild(tdCount);
     tr.appendChild(tdInputs);
     tr.appendChild(tdAction);
-    fragment.appendChild(tr);
+
+      return tr;
+    }
   });
-
-  if (list.length > limit) {
-    const limitTr = document.createElement("tr");
-    limitTr.className = "bg-amber-50/80 border-t-2 border-amber-200";
-    const limitTd = document.createElement("td");
-    limitTd.colSpan = 5;
-    limitTd.className = "p-3 px-6 text-center text-xs font-bold text-amber-800";
-
-    const icon = document.createElement("i");
-    icon.className = "fas fa-info-circle text-amber-500 mr-1.5";
-    limitTd.appendChild(icon);
-    limitTd.appendChild(document.createTextNode("Memaparkan "));
-    const bLimit = document.createElement("strong");
-    bLimit.textContent = String(limit);
-    limitTd.appendChild(bLimit);
-    limitTd.appendChild(document.createTextNode(" daripada "));
-    const bTotal = document.createElement("strong");
-    bTotal.textContent = String(list.length);
-    limitTd.appendChild(bTotal);
-    limitTd.appendChild(
-      document.createTextNode(" kombinasi data. Gunakan carian di atas untuk kombinasi tertentu.")
-    );
-
-    limitTr.appendChild(limitTd);
-    fragment.appendChild(limitTr);
-  }
-
-  tbody.appendChild(fragment);
 };
 
 window.handleStandardizeSearch = function (val) {

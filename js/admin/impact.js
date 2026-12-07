@@ -4,6 +4,7 @@ import { initDatabaseClient } from "../core/db.js";
 import { RealtimeManager } from "../core/realtime.js";
 import { ImpactService } from "../services/impact.service.js";
 import { toggleLoading } from "../core/helpers.js";
+import { createScrollPager } from "../core/scroll-pager.js";
 
 let rawImpactData = [];
 let impactChartInstance = null;
@@ -64,6 +65,12 @@ function applyRbacToImpactData(data) {
 function renderTableStatusRow(tbody, message, isError = false) {
   if (!tbody) {
     return;
+  }
+  if (
+    tbody.__scrollPagerInstance &&
+    typeof tbody.__scrollPagerInstance.destroy === "function"
+  ) {
+    tbody.__scrollPagerInstance.destroy();
   }
   clearElement(tbody);
   const tr = document.createElement("tr");
@@ -409,6 +416,12 @@ function renderImpactTable(data) {
     return;
   }
 
+  if (
+    tbody.__scrollPagerInstance &&
+    typeof tbody.__scrollPagerInstance.destroy === "function"
+  ) {
+    tbody.__scrollPagerInstance.destroy();
+  }
   clearElement(tbody);
 
   if (data.length === 0) {
@@ -461,30 +474,32 @@ function renderImpactTable(data) {
     (a, b) => b.valid_count - a.valid_count
   );
 
-  if (aggregateArray.length === 0) {
-    const emptyTr = document.createElement("tr");
-    const emptyTd = document.createElement("td");
-    emptyTd.colSpan = 6;
-    emptyTd.className = "p-12 text-center text-slate-400 font-medium italic bg-slate-50/50";
-    emptyTd.textContent = "Tiada rekod sekolah ditemui.";
-    emptyTr.appendChild(emptyTd);
-    tbody.appendChild(emptyTr);
-    return;
-  }
+  const emptyTr = document.createElement("tr");
+  const emptyTd = document.createElement("td");
+  emptyTd.colSpan = 6;
+  emptyTd.className = "p-12 text-center text-slate-400 font-medium italic bg-slate-50/50";
+  emptyTd.textContent = "Tiada rekod sekolah ditemui.";
+  emptyTr.appendChild(emptyTd);
 
   const limit = APP_CONFIG.ADMIN_TABLE_LIMIT || 50;
-  const displayList = aggregateArray.slice(0, limit);
   const currentUserRole = localStorage.getItem(APP_CONFIG.SESSION.USER_ROLE);
-  const fragment = document.createDocumentFragment();
 
-  displayList.forEach((s, index) => {
-    const isReached = s.valid_count >= 10;
-    const rowClass = isReached
-      ? "bg-slate-50/50 grayscale-[0.2]"
-      : "bg-white hover:bg-slate-50";
+  createScrollPager({
+    container: tbody,
+    items: aggregateArray,
+    pageSize: limit,
+    mode: "table",
+    colSpan: 6,
+    itemLabel: "sekolah",
+    emptyNode: emptyTr,
+    renderItem: (s, index) => {
+      const isReached = s.valid_count >= 10;
+      const rowClass = isReached
+        ? "bg-slate-50/50 grayscale-[0.2]"
+        : "bg-white hover:bg-slate-50";
 
-    const tr = document.createElement("tr");
-    tr.className = `${rowClass} transition-colors border-b border-slate-100 last:border-0 group`;
+      const tr = document.createElement("tr");
+      tr.className = `${rowClass} transition-colors border-b border-slate-100 last:border-0 group`;
 
     const tdBil = document.createElement("td");
     tdBil.className = "px-6 py-5 text-center font-mono font-bold text-slate-400 align-middle";
@@ -570,45 +585,9 @@ function renderImpactTable(data) {
     tr.appendChild(tdValid);
     tr.appendChild(tdStatus);
     tr.appendChild(tdAction);
-    fragment.appendChild(tr);
+      return tr;
+    }
   });
-
-  if (aggregateArray.length > limit) {
-    const infoTr = document.createElement("tr");
-    infoTr.className = "bg-amber-50/80 border-t-2 border-amber-200";
-    const infoTd = document.createElement("td");
-    infoTd.colSpan = 6;
-    infoTd.className = "p-3 px-6 text-center text-xs font-bold text-amber-800";
-
-    const flexWrap = document.createElement("div");
-    flexWrap.className = "flex flex-col sm:flex-row items-center justify-between gap-2";
-
-    const leftSpan = document.createElement("span");
-    leftSpan.className = "flex items-center gap-1.5";
-    leftSpan.appendChild(createIcon("fas fa-info-circle text-amber-500 text-sm"));
-    leftSpan.appendChild(document.createTextNode("Memaparkan "));
-    const bLimit = document.createElement("strong");
-    bLimit.textContent = String(limit);
-    leftSpan.appendChild(bLimit);
-    leftSpan.appendChild(document.createTextNode(" daripada "));
-    const bTotal = document.createElement("strong");
-    bTotal.textContent = String(aggregateArray.length);
-    leftSpan.appendChild(bTotal);
-    leftSpan.appendChild(document.createTextNode(" sekolah."));
-
-    const rightSpan = document.createElement("span");
-    rightSpan.className =
-      "text-[10px] bg-amber-100 text-amber-800 border border-amber-300 px-3 py-1 rounded-full font-black uppercase tracking-wider";
-    rightSpan.textContent = `Eksport CSV Mengandungi 100% Data (${rawImpactData.length} Respons Mentah)`;
-
-    flexWrap.appendChild(leftSpan);
-    flexWrap.appendChild(rightSpan);
-    infoTd.appendChild(flexWrap);
-    infoTr.appendChild(infoTd);
-    fragment.appendChild(infoTr);
-  }
-
-  tbody.appendChild(fragment);
 }
 
 window.resetImpactDataAdmin = async function (kodSekolah) {

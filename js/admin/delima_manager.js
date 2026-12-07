@@ -3,6 +3,7 @@ import { APP_CONFIG } from "../config/app.config.js";
 import { initDatabaseClient, getDatabaseClient } from "../core/db.js";
 import { RealtimeManager } from "../core/realtime.js";
 import { DelimaService } from "../../modules/helpdesk/delima.service.js";
+import { createScrollPager } from "../core/scroll-pager.js";
 
 let rawDataGuru = [];
 let rawDataMurid = [];
@@ -65,6 +66,12 @@ function showToastOrAlert(options) {
 function renderTbodyMessage(tbody, iconClass, text, isError = false) {
   if (!tbody) {
     return;
+  }
+  if (
+    tbody.__scrollPagerInstance &&
+    typeof tbody.__scrollPagerInstance.destroy === "function"
+  ) {
+    tbody.__scrollPagerInstance.destroy();
   }
   clearElement(tbody);
   const tr = document.createElement("tr");
@@ -608,56 +615,32 @@ window.loadSenaraiDelimaAdmin = async function (kategori, forceRefresh = true) {
       selectAllCb.classList.remove("hidden");
     }
 
-    const limit = APP_CONFIG.ADMIN_TABLE_LIMIT || 50;
-    const displayData = filteredData.slice(0, limit);
-    const rowsFragment = document.createDocumentFragment();
-
-    displayData.forEach((item, index) => {
-      rowsFragment.appendChild(buildDelimaRow(item, index, kategori, senaraiKodPPD));
-    });
-
-    if (filteredData.length > limit) {
-      const infoTr = document.createElement("tr");
-      infoTr.className = "bg-amber-50/80 border-t-2 border-amber-200";
-      const infoTd = document.createElement("td");
-      infoTd.colSpan = 4;
-      infoTd.className = "p-3 px-6 text-center text-xs font-bold text-amber-800";
-
-      const flexWrap = document.createElement("div");
-      flexWrap.className = "flex flex-col sm:flex-row items-center justify-between gap-2";
-
-      const leftSpan = document.createElement("span");
-      leftSpan.className = "flex items-center gap-1.5";
-      leftSpan.appendChild(createIcon("fas fa-info-circle text-amber-500 text-sm"));
-      leftSpan.appendChild(document.createTextNode("Memaparkan "));
-      const bLimit = document.createElement("strong");
-      bLimit.textContent = String(limit);
-      leftSpan.appendChild(bLimit);
-      leftSpan.appendChild(document.createTextNode(" daripada "));
-      const bTotal = document.createElement("strong");
-      bTotal.textContent = String(filteredData.length);
-      leftSpan.appendChild(bTotal);
-      leftSpan.appendChild(
-        document.createTextNode(
-          " permohonan. Gunakan tapisan untuk melihat permohonan spesifik."
-        )
-      );
-
-      const rightSpan = document.createElement("span");
-      rightSpan.className =
-        "text-[10px] bg-amber-100 text-amber-800 border border-amber-300 px-3 py-1 rounded-full font-black uppercase tracking-wider";
-      rightSpan.textContent = `Eksport CSV Mengandungi 100% Data (${filteredData.length} Rekod)`;
-
-      flexWrap.appendChild(leftSpan);
-      flexWrap.appendChild(rightSpan);
-      infoTd.appendChild(flexWrap);
-      infoTr.appendChild(infoTd);
-      rowsFragment.appendChild(infoTr);
-    }
-
-    clearElement(tbody);
-    tbody.appendChild(rowsFragment);
     window.resetBulkState(kategori);
+
+    const limit = APP_CONFIG.ADMIN_TABLE_LIMIT || 50;
+    createScrollPager({
+      container: tbody,
+      items: filteredData,
+      pageSize: limit,
+      mode: "table",
+      colSpan: 4,
+      itemLabel: "permohonan",
+      renderItem: (item, index) => {
+        const row = buildDelimaRow(item, index, kategori, senaraiKodPPD);
+        if (selectAllCb && selectAllCb.checked) {
+          const cb = row.querySelector(`.cb-delima-${kategori}`);
+          if (cb) {
+            cb.checked = true;
+          }
+        }
+        return row;
+      },
+      onPageRendered: () => {
+        if (typeof window.checkBulkStatus === "function") {
+          window.checkBulkStatus(kategori);
+        }
+      }
+    });
     ensureRealtimeSync();
   } catch (err) {
     const tbodyId = kategori === "GURU" ? "tbodyAdminGuru" : "tbodyAdminMurid";
@@ -1005,22 +988,10 @@ async function executeBulkStatusTransition(kategori, sourceStatus, targetStatus,
       });
 
       setTimeout(() => {
-        let parentTbody = null;
         rowsToRemove.forEach((row) => {
-          parentTbody = row.parentNode;
           row.remove();
         });
-
-        window.resetBulkState(kategori);
-
-        if (parentTbody && parentTbody.children.length === 0) {
-          renderTbodyMessage(
-            parentTbody,
-            "fas fa-inbox text-3xl mb-3 opacity-20 block",
-            "Tiada rekod permohonan padan dengan tapisan ini.",
-            false
-          );
-        }
+        window.loadSenaraiDelimaAdmin(kategori, false);
       }, 300);
     } else {
       await window.loadSenaraiDelimaAdmin(kategori, false);
@@ -1124,18 +1095,8 @@ window.kemaskiniStatusDelima = async function (id, statusBaru, kategori, btnElem
         rowElement.style.transform = "translateX(20px)";
 
         setTimeout(() => {
-          const tbody = rowElement.parentNode;
           rowElement.remove();
-          window.checkBulkStatus(kategori);
-
-          if (tbody && tbody.children.length === 0) {
-            renderTbodyMessage(
-              tbody,
-              "fas fa-inbox text-3xl mb-3 opacity-20 block",
-              "Tiada rekod permohonan padan dengan tapisan ini.",
-              false
-            );
-          }
+          window.loadSenaraiDelimaAdmin(kategori, false);
         }, 300);
       }
     } else {

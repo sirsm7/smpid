@@ -3,6 +3,7 @@ import { APP_CONFIG } from "../config/app.config.js";
 import { initDatabaseClient } from "../core/db.js";
 import { RealtimeManager } from "../core/realtime.js";
 import { AchievementService } from "../services/achievement.service.js";
+import { createScrollPager } from "../core/scroll-pager.js";
 
 let adminGalleryData = [];
 let gallerySchoolListCache = [];
@@ -275,6 +276,12 @@ window.loadAdminGalleryGrid = async function (kod) {
   currentGalleryKod = kod;
   updateGalleryHeader(kod);
 
+  if (
+    grid.__scrollPagerInstance &&
+    typeof grid.__scrollPagerInstance.destroy === "function"
+  ) {
+    grid.__scrollPagerInstance.destroy();
+  }
   clearElement(grid);
   const loadingWrap = document.createElement("div");
   loadingWrap.className = "col-span-full text-center py-16 text-slate-400 font-medium";
@@ -311,6 +318,12 @@ window.loadAdminGalleryGrid = async function (kod) {
     renderAdminCards("ALL");
     ensureRealtimeSync();
   } catch {
+    if (
+      grid.__scrollPagerInstance &&
+      typeof grid.__scrollPagerInstance.destroy === "function"
+    ) {
+      grid.__scrollPagerInstance.destroy();
+    }
     clearElement(grid);
     const errDiv = document.createElement("div");
     errDiv.className = "col-span-full text-center text-red-500 font-bold py-10";
@@ -484,8 +497,6 @@ function renderAdminCards(filterType) {
     return;
   }
 
-  clearElement(grid);
-
   let filtered =
     filterType === "ALL"
       ? adminGalleryData
@@ -499,46 +510,65 @@ function renderAdminCards(filterType) {
     counterEl.textContent = String(filtered.length);
   }
 
-  if (filtered.length === 0) {
-    const emptyBox = document.createElement("div");
-    emptyBox.className =
-      "col-span-full text-center py-20 bg-slate-50 rounded-2xl border border-dashed border-slate-200";
-    emptyBox.appendChild(createIcon("fas fa-folder-open text-4xl text-slate-200 mb-3"));
-    const emptyText = document.createElement("p");
-    emptyText.className = "text-slate-400 font-medium italic";
-    emptyText.textContent = "Tiada rekod untuk paparan ini.";
-    emptyBox.appendChild(emptyText);
-    grid.appendChild(emptyBox);
-    return;
-  }
+  const emptyBox = document.createElement("div");
+  emptyBox.className =
+    "col-span-full text-center py-20 bg-slate-50 rounded-2xl border border-dashed border-slate-200";
+  emptyBox.appendChild(createIcon("fas fa-folder-open text-4xl text-slate-200 mb-3"));
+  const emptyText = document.createElement("p");
+  emptyText.className = "text-slate-400 font-medium italic";
+  emptyText.textContent = "Tiada rekod untuk paparan ini.";
+  emptyBox.appendChild(emptyText);
 
   const uniqueYears = [...new Set(filtered.map((item) => item.tahun))].sort((a, b) => b - a);
-  const fragment = document.createDocumentFragment();
+  const orderedItems = [];
 
   uniqueYears.forEach((year) => {
-    const yearHeader = document.createElement("div");
-    yearHeader.className = "col-span-full flex items-center gap-4 mt-6 mb-2";
-
-    const yearBadge = document.createElement("span");
-    yearBadge.className =
-      "bg-indigo-50 text-indigo-700 px-4 py-1.5 rounded-full text-xs font-black border border-indigo-100 shadow-sm";
-    yearBadge.appendChild(createIcon("fas fa-calendar-alt mr-2"));
-    yearBadge.appendChild(document.createTextNode(`TAHUN ${year || "-"}`));
-
-    const divider = document.createElement("div");
-    divider.className = "h-px bg-slate-200 flex-grow";
-
-    yearHeader.appendChild(yearBadge);
-    yearHeader.appendChild(divider);
-    fragment.appendChild(yearHeader);
-
     const itemsInYear = filtered.filter((item) => item.tahun === year);
     itemsInYear.forEach((item) => {
-      fragment.appendChild(createAdminCardElement(item));
+      orderedItems.push(item);
     });
   });
 
-  grid.appendChild(fragment);
+  const limit = APP_CONFIG.ADMIN_TABLE_LIMIT || 50;
+  let lastRenderedYear = null;
+
+  createScrollPager({
+    container: grid,
+    items: orderedItems,
+    pageSize: limit,
+    mode: "grid",
+    itemLabel: "item galeri",
+    emptyNode: emptyBox,
+    renderItem: (item) => {
+      const cardNode = createAdminCardElement(item);
+      const itemYear = item.tahun || "-";
+
+      if (itemYear !== lastRenderedYear) {
+        lastRenderedYear = itemYear;
+        const groupFrag = document.createDocumentFragment();
+
+        const yearHeader = document.createElement("div");
+        yearHeader.className = "col-span-full flex items-center gap-4 mt-6 mb-2";
+
+        const yearBadge = document.createElement("span");
+        yearBadge.className =
+          "bg-indigo-50 text-indigo-700 px-4 py-1.5 rounded-full text-xs font-black border border-indigo-100 shadow-sm";
+        yearBadge.appendChild(createIcon("fas fa-calendar-alt mr-2"));
+        yearBadge.appendChild(document.createTextNode(`TAHUN ${itemYear}`));
+
+        const divider = document.createElement("div");
+        divider.className = "h-px bg-slate-200 flex-grow";
+
+        yearHeader.appendChild(yearBadge);
+        yearHeader.appendChild(divider);
+        groupFrag.appendChild(yearHeader);
+        groupFrag.appendChild(cardNode);
+        return groupFrag;
+      }
+
+      return cardNode;
+    }
+  });
 }
 
 function createAdminCardElement(item) {

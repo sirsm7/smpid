@@ -4,8 +4,10 @@ import { initDatabaseClient, getDatabaseClient } from "../core/db.js";
 import { MigrationManager } from "../core/migration.js";
 import { AuthService } from "../services/auth.service.js";
 import { toggleLoading, keluarSistem } from "../core/helpers.js";
+import { createScrollPager } from "../core/scroll-pager.js";
 
 let csvImportBusy = false;
+let adminListPager = null;
 
 function clearElement(el) {
   if (!el) {
@@ -137,6 +139,10 @@ function updateRoleDropdown(currentUserRole) {
 }
 
 function renderLoadingBanner(wrapper) {
+  if (adminListPager && typeof adminListPager.destroy === "function") {
+    adminListPager.destroy();
+    adminListPager = null;
+  }
   clearElement(wrapper);
   const box = document.createElement("div");
   box.className = "flex flex-col items-center py-12 text-slate-400";
@@ -154,6 +160,10 @@ function renderLoadingBanner(wrapper) {
 }
 
 function renderStatusBanner(wrapper, isError, message) {
+  if (adminListPager && typeof adminListPager.destroy === "function") {
+    adminListPager.destroy();
+    adminListPager = null;
+  }
   clearElement(wrapper);
   const box = document.createElement("div");
   box.className = isError
@@ -335,7 +345,7 @@ window.loadAdminList = async function () {
 
     const thead = document.createElement("thead");
     thead.className =
-      "text-[10px] text-slate-400 uppercase tracking-widest bg-slate-50 border-b border-slate-200";
+      "text-[10px] text-slate-400 uppercase tracking-widest bg-slate-50 border-b border-slate-200 sticky top-0 z-10";
     const headRow = document.createElement("tr");
 
     const headers = [
@@ -355,47 +365,53 @@ window.loadAdminList = async function () {
 
     const tbody = document.createElement("tbody");
     tbody.className = "divide-y divide-slate-100";
-    const rowFragment = document.createDocumentFragment();
-
-    data.forEach((user, index) => {
-      const isSelf = String(user.id) === String(currentUserId);
-      const tr = document.createElement("tr");
-      tr.className = "hover:bg-slate-50/80 transition-colors group";
-
-      const tdIndex = document.createElement("td");
-      tdIndex.className = "px-6 py-5 font-mono text-[10px] text-slate-400 font-bold text-center";
-      tdIndex.textContent = String(index + 1);
-
-      const tdEmail = document.createElement("td");
-      tdEmail.className = "px-6 py-5 min-w-0";
-
-      const emailDiv = document.createElement("div");
-      emailDiv.className = "font-bold text-slate-700 text-sm break-all";
-      emailDiv.textContent = user.email || "-";
-
-      const idDiv = document.createElement("div");
-      idDiv.className = "text-[9px] text-slate-400 font-mono mt-0.5 break-all";
-      idDiv.textContent = user.id || "";
-
-      tdEmail.appendChild(emailDiv);
-      tdEmail.appendChild(idDiv);
-
-      const tdRole = buildRoleBadgeCell(user, isSelf);
-      const tdActions = buildActionButtonsCell(user, currentUserRole, isSelf);
-
-      tr.appendChild(tdIndex);
-      tr.appendChild(tdEmail);
-      tr.appendChild(tdRole);
-      tr.appendChild(tdActions);
-      rowFragment.appendChild(tr);
-    });
-
-    tbody.appendChild(rowFragment);
     table.appendChild(tbody);
     outerDiv.appendChild(table);
 
     clearElement(wrapper);
     wrapper.appendChild(outerDiv);
+
+    const limit = APP_CONFIG.ADMIN_TABLE_LIMIT || 50;
+    adminListPager = createScrollPager({
+      container: tbody,
+      items: data,
+      pageSize: limit,
+      mode: "table",
+      colSpan: 4,
+      itemLabel: "pengguna pentadbir",
+      renderItem: (user, index) => {
+        const isSelf = String(user.id) === String(currentUserId);
+        const tr = document.createElement("tr");
+        tr.className = "hover:bg-slate-50/80 transition-colors group";
+
+        const tdIndex = document.createElement("td");
+        tdIndex.className = "px-6 py-5 font-mono text-[10px] text-slate-400 font-bold text-center";
+        tdIndex.textContent = String(index + 1);
+
+        const tdEmail = document.createElement("td");
+        tdEmail.className = "px-6 py-5 min-w-0";
+
+        const emailDiv = document.createElement("div");
+        emailDiv.className = "font-bold text-slate-700 text-sm break-all";
+        emailDiv.textContent = user.email || "-";
+
+        const idDiv = document.createElement("div");
+        idDiv.className = "text-[9px] text-slate-400 font-mono mt-0.5 break-all";
+        idDiv.textContent = user.id || "";
+
+        tdEmail.appendChild(emailDiv);
+        tdEmail.appendChild(idDiv);
+
+        const tdRole = buildRoleBadgeCell(user, isSelf);
+        const tdActions = buildActionButtonsCell(user, currentUserRole, isSelf);
+
+        tr.appendChild(tdIndex);
+        tr.appendChild(tdEmail);
+        tr.appendChild(tdRole);
+        tr.appendChild(tdActions);
+        return tr;
+      }
+    });
   } catch {
     renderStatusBanner(wrapper, true, "Gagal Memuatkan Senarai Pengguna");
   }

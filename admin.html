@@ -267,7 +267,9 @@
         <div class="mb-8" id="filterContainer">
         </div>
 
-        <div id="schoolGridWrapper" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        <div class="max-h-[680px] overflow-y-auto pr-1 custom-scrollbar">
+          <div id="schoolGridWrapper" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          </div>
         </div>
       </div>
 
@@ -752,7 +754,9 @@
           <div id="galleryCloudContainer" class="p-4 bg-slate-50 border-2 border-slate-100 rounded-2xl flex flex-wrap justify-center"></div>
         </div>
 
-        <div id="adminGalleryGrid" class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4"></div>
+        <div class="max-h-[680px] overflow-y-auto pr-1 custom-scrollbar">
+          <div id="adminGalleryGrid" class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4"></div>
+        </div>
       </div>
 
       <div id="tab-tempahan" class="hidden">
@@ -827,7 +831,9 @@
               <option value="SELESAI">Selesai</option>
             </select>
           </div>
-          <div id="adminTiketWrapper" class="space-y-4"></div>
+          <div class="max-h-[650px] overflow-y-auto pr-1 custom-scrollbar">
+            <div id="adminTiketWrapper" class="space-y-4"></div>
+          </div>
         </div>
 
         <div id="panelAdminGuru" class="hidden">
@@ -1049,7 +1055,9 @@
           </button>
         </div>
 
-        <div id="luAdminGallery" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"></div>
+        <div class="max-h-[680px] overflow-y-auto pr-1 custom-scrollbar">
+          <div id="luAdminGallery" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"></div>
+        </div>
 
         <div id="luEmptyState" class="hidden py-12 text-center bg-white rounded-2xl border border-slate-200 border-dashed">
           <i class="fas fa-folder-open text-4xl text-slate-300 mb-3"></i>
@@ -1078,7 +1086,9 @@
             </div>
           </div>
         </div>
-        <div id="adminListWrapper"></div>
+        <div class="max-h-[600px] overflow-y-auto custom-scrollbar">
+          <div id="adminListWrapper"></div>
+        </div>
       </div>
 
       <div id="tab-import-data" class="hidden p-6 md:p-8">
@@ -1438,7 +1448,7 @@
 
   <script type="module" src="js/core/helpers.js?v=2026.1"></script>
   <script type="module" src="js/core/db.js?v=2026.5"></script>
-  <script type="module" src="js/admin/main.js?v=2026.17"></script>
+  <script type="module" src="js/admin/main.js?v=2026.18"></script>
 
   <script>
     function switchAdminHelpdeskTab(type) {

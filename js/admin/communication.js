@@ -4,6 +4,7 @@ import { initDatabaseClient } from "../core/db.js";
 import { RealtimeManager } from "../core/realtime.js";
 import { SupportService } from "../services/support.service.js";
 import { toggleLoading } from "../core/helpers.js";
+import { createScrollPager } from "../core/scroll-pager.js";
 
 let quill = null;
 let quillInitRetryCount = 0;
@@ -540,12 +541,15 @@ async function silentRefreshTiketAdmin() {
       renderHelpdeskEmpty(wrapper, false, "Tiada tiket aduan dalam kategori tapisan ini.");
       return;
     }
-    const fragment = document.createDocumentFragment();
-    data.forEach((ticket) => {
-      fragment.appendChild(buildTicketCard(ticket));
+    const limit = APP_CONFIG.ADMIN_TABLE_LIMIT || 50;
+    createScrollPager({
+      container: wrapper,
+      items: data,
+      pageSize: limit,
+      mode: "grid",
+      itemLabel: "tiket aduan",
+      renderItem: (ticket) => buildTicketCard(ticket)
     });
-    clearElement(wrapper);
-    wrapper.appendChild(fragment);
   } catch {}
 }
 
@@ -573,6 +577,13 @@ function ensureTicketRealtimeSync() {
 }
 
 function renderHelpdeskLoading(wrapper) {
+  if (
+    wrapper &&
+    wrapper.__scrollPagerInstance &&
+    typeof wrapper.__scrollPagerInstance.destroy === "function"
+  ) {
+    wrapper.__scrollPagerInstance.destroy();
+  }
   clearElement(wrapper);
   const box = document.createElement("div");
   box.className = "text-center py-10 text-slate-400 font-medium animate-pulse";
@@ -586,6 +597,13 @@ function renderHelpdeskLoading(wrapper) {
 }
 
 function renderHelpdeskEmpty(wrapper, isError, message) {
+  if (
+    wrapper &&
+    wrapper.__scrollPagerInstance &&
+    typeof wrapper.__scrollPagerInstance.destroy === "function"
+  ) {
+    wrapper.__scrollPagerInstance.destroy();
+  }
   clearElement(wrapper);
   const box = document.createElement("div");
   box.className = isError
@@ -887,13 +905,15 @@ window.loadTiketAdmin = async function () {
       return;
     }
 
-    const fragment = document.createDocumentFragment();
-    data.forEach((ticket) => {
-      fragment.appendChild(buildTicketCard(ticket));
+    const limit = APP_CONFIG.ADMIN_TABLE_LIMIT || 50;
+    createScrollPager({
+      container: wrapper,
+      items: data,
+      pageSize: limit,
+      mode: "grid",
+      itemLabel: "tiket aduan",
+      renderItem: (ticket) => buildTicketCard(ticket)
     });
-
-    clearElement(wrapper);
-    wrapper.appendChild(fragment);
     ensureTicketRealtimeSync();
   } catch (err) {
     renderHelpdeskEmpty(

@@ -4,6 +4,7 @@ import { initDatabaseClient } from "../core/db.js";
 import { RealtimeManager } from "../core/realtime.js";
 import { libatUrusService } from "../services/libat_urus.service.js";
 import { toggleLoading } from "../core/helpers.js";
+import { createScrollPager } from "../core/scroll-pager.js";
 
 let allLibatUrusData = [];
 let filteredLibatUrusData = [];
@@ -730,9 +731,14 @@ function renderLibatUrusGallery(data) {
     return;
   }
 
-  clearElement(galleryContainer);
-
   if (data.length === 0) {
+    if (
+      galleryContainer.__scrollPagerInstance &&
+      typeof galleryContainer.__scrollPagerInstance.destroy === "function"
+    ) {
+      galleryContainer.__scrollPagerInstance.destroy();
+    }
+    clearElement(galleryContainer);
     emptyState.classList.remove("hidden");
     return;
   }
@@ -744,50 +750,25 @@ function renderLibatUrusGallery(data) {
 
   const uniqueSchoolsCount = new Set(data.map((item) => item.kod_sekolah)).size;
   const currentYear = new Date().getFullYear();
-
   const limit = APP_CONFIG.ADMIN_TABLE_LIMIT || 50;
-  const displayData = data.slice(0, limit);
-  const fragment = document.createDocumentFragment();
 
-  fragment.appendChild(buildSummaryHeader(currentYear, uniqueSchoolsCount));
-
-  displayData.forEach((item) => {
-    fragment.appendChild(buildLibatUrusCard(item));
+  createScrollPager({
+    container: galleryContainer,
+    items: data,
+    pageSize: limit,
+    mode: "grid",
+    itemLabel: "rekod libat urus",
+    renderItem: (item, index) => {
+      const cardNode = buildLibatUrusCard(item);
+      if (index === 0) {
+        const groupFrag = document.createDocumentFragment();
+        groupFrag.appendChild(buildSummaryHeader(currentYear, uniqueSchoolsCount));
+        groupFrag.appendChild(cardNode);
+        return groupFrag;
+      }
+      return cardNode;
+    }
   });
-
-  if (data.length > limit) {
-    const noticeDiv = document.createElement("div");
-    noticeDiv.className =
-      "col-span-full p-4 bg-amber-50 border-2 border-amber-200 rounded-2xl flex flex-col sm:flex-row justify-between items-center px-6 gap-3 mt-4 shadow-sm";
-
-    const leftSpan = document.createElement("span");
-    leftSpan.className = "text-xs font-bold text-amber-800 flex items-center gap-2";
-    leftSpan.appendChild(createIcon("fas fa-info-circle text-amber-500 text-sm"));
-    leftSpan.appendChild(document.createTextNode("Memaparkan "));
-    const bLimit = document.createElement("strong");
-    bLimit.textContent = String(limit);
-    leftSpan.appendChild(bLimit);
-    leftSpan.appendChild(document.createTextNode(" daripada "));
-    const bTotal = document.createElement("strong");
-    bTotal.textContent = String(data.length);
-    leftSpan.appendChild(bTotal);
-    leftSpan.appendChild(
-      document.createTextNode(
-        " laporan libat urus terkini bagi menjamin kelancaran sistem. Gunakan tapisan untuk melihat laporan spesifik."
-      )
-    );
-
-    const rightSpan = document.createElement("span");
-    rightSpan.className =
-      "text-[10px] font-black text-amber-700 uppercase bg-amber-100 px-3 py-1 rounded-full border border-amber-300";
-    rightSpan.textContent = `Eksport CSV Menyimpan 100% Data (${data.length} Laporan)`;
-
-    noticeDiv.appendChild(leftSpan);
-    noticeDiv.appendChild(rightSpan);
-    fragment.appendChild(noticeDiv);
-  }
-
-  galleryContainer.appendChild(fragment);
 }
 
 window.eksportLibatUrusCSV = function () {

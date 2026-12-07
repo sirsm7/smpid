@@ -4,6 +4,7 @@ import { initDatabaseClient } from "../core/db.js";
 import { RealtimeManager } from "../core/realtime.js";
 import { DcsService } from "../services/dcs.service.js";
 import { toggleLoading } from "../core/helpers.js";
+import { createScrollPager } from "../core/scroll-pager.js";
 
 let dcsDataList = [];
 let currentFilteredDcs = [];
@@ -53,6 +54,12 @@ function applyRbacToDcs(rawList) {
 function renderTableMessage(wrapper, message, isError = false) {
   if (!wrapper) {
     return;
+  }
+  if (
+    wrapper.__scrollPagerInstance &&
+    typeof wrapper.__scrollPagerInstance.destroy === "function"
+  ) {
+    wrapper.__scrollPagerInstance.destroy();
   }
   clearElement(wrapper);
   const tr = document.createElement("tr");
@@ -634,29 +641,26 @@ window.filterAnalisaTable = function (currYear, prevYear) {
     return;
   }
 
-  if (list.length === 0) {
-    renderTableMessage(
-      wrapper,
-      "Tiada rekod sekolah dijumpai berdasarkan tapisan semasa.",
-      false
-    );
-    return;
-  }
-
   const limit = APP_CONFIG.ADMIN_TABLE_LIMIT || 50;
-  const displayList = list.slice(0, limit);
-  const fragment = document.createDocumentFragment();
 
-  displayList.forEach((d) => {
-    const valDcsCurr = d[`dcs_${currYear}`];
-    const valActCurr = d[`peratus_aktif_${currYear}`];
-    const valDcsPrev = d[`dcs_${prevYear}`];
-    const valActPrev = d[`peratus_aktif_${prevYear}`];
+  createScrollPager({
+    container: wrapper,
+    items: list,
+    pageSize: limit,
+    mode: "table",
+    colSpan: 5,
+    itemLabel: "sekolah",
+    emptyText: "Tiada rekod sekolah dijumpai berdasarkan tapisan semasa.",
+    renderItem: (d) => {
+      const valDcsCurr = d[`dcs_${currYear}`];
+      const valActCurr = d[`peratus_aktif_${currYear}`];
+      const valDcsPrev = d[`dcs_${prevYear}`];
+      const valActPrev = d[`peratus_aktif_${prevYear}`];
 
-    const cat = getKategoriDcs(valDcsCurr);
+      const cat = getKategoriDcs(valDcsCurr);
 
-    const tr = document.createElement("tr");
-    tr.className = "hover:bg-slate-50 transition-colors";
+      const tr = document.createElement("tr");
+      tr.className = "hover:bg-slate-50 transition-colors";
 
     const tdKod = document.createElement("td");
     tdKod.className = "px-6 py-4 border-b border-slate-100 font-mono text-xs font-bold text-slate-500";
@@ -737,50 +741,10 @@ window.filterAnalisaTable = function (currYear, prevYear) {
     tr.appendChild(tdDcs);
     tr.appendChild(tdAktif);
     tr.appendChild(tdEdit);
-    fragment.appendChild(tr);
+
+      return tr;
+    }
   });
-
-  if (list.length > limit) {
-    const infoTr = document.createElement("tr");
-    infoTr.className = "bg-amber-50/80 border-t-2 border-amber-200";
-    const infoTd = document.createElement("td");
-    infoTd.colSpan = 5;
-    infoTd.className = "p-3 px-6 text-center text-xs font-bold text-amber-800";
-
-    const flexWrap = document.createElement("div");
-    flexWrap.className = "flex flex-col sm:flex-row items-center justify-between gap-2";
-
-    const leftSpan = document.createElement("span");
-    leftSpan.className = "flex items-center gap-1.5";
-    const infoIcon = document.createElement("i");
-    infoIcon.className = "fas fa-info-circle text-amber-500 text-sm";
-    leftSpan.appendChild(infoIcon);
-    leftSpan.appendChild(document.createTextNode("Memaparkan "));
-    const bLimit = document.createElement("strong");
-    bLimit.textContent = String(limit);
-    leftSpan.appendChild(bLimit);
-    leftSpan.appendChild(document.createTextNode(" daripada "));
-    const bTotal = document.createElement("strong");
-    bTotal.textContent = String(list.length);
-    leftSpan.appendChild(bTotal);
-    leftSpan.appendChild(
-      document.createTextNode(" sekolah. Gunakan carian untuk melihat sekolah spesifik.")
-    );
-
-    const rightSpan = document.createElement("span");
-    rightSpan.className =
-      "text-[10px] bg-amber-100 text-amber-800 border border-amber-300 px-3 py-1 rounded-full font-black uppercase tracking-wider";
-    rightSpan.textContent = `Eksport CSV Menyimpan 100% Data (${list.length} Rekod)`;
-
-    flexWrap.appendChild(leftSpan);
-    flexWrap.appendChild(rightSpan);
-    infoTd.appendChild(flexWrap);
-    infoTr.appendChild(infoTd);
-    fragment.appendChild(infoTr);
-  }
-
-  clearElement(wrapper);
-  wrapper.appendChild(fragment);
 };
 
 window.openEditDcs = function (kod) {
