@@ -7,31 +7,36 @@
  * 3. Filter Interaktif Daerah: Dihidupkan untuk SUPER_ADMIN & JPNMEL. Data Program & KPI kini dinamik mengikut daerah!
  */
 
-import { getDatabaseClient } from '../../js/core/db.js';
-import { APP_CONFIG } from '../../js/config/app.config.js';
+import { envReady } from '/js/config/config.js';
+import { initDatabaseClient, getDatabaseClient } from '/js/core/db.js';
+import { APP_CONFIG } from '/js/config/app.config.js';
 
-// CONFIG & STATE
-const db = getDatabaseClient();
+let db = null;
 let globalData = [];
 let filteredDataForCSV = []; 
 let processedSchools = {};
 
-// State untuk Program Stats & Pemetaan Jenis Sekolah
 let programStats = {};
-let schoolTypeMap = {}; // Kamus rujukan pantas SR/SM
-let schoolDaerahMap = {}; // Kamus rujukan daerah
+let schoolTypeMap = {};
+let schoolDaerahMap = {};
 
-// Filter State (Default: Tunjuk Semua)
 let activeCardFilter = 'ALL'; 
 let yearCurrent = new Date().getFullYear();
 let yearPrev = yearCurrent - 1;
 
-// INIT
+function clearElement(el) {
+    if (!el) return;
+    while (el.firstChild) {
+        el.removeChild(el.firstChild);
+    }
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
-    if(!db) { 
-        console.error("Supabase client failed to initialize.");
+    await envReady;
+    db = (await initDatabaseClient()) || getDatabaseClient();
+    if (!db) {
         Swal.fire("Ralat Sistem", "Gagal menyambung ke pangkalan data. Sila muat semula.", "error");
-        return; 
+        return;
     }
     await fetchData();
 });
@@ -72,9 +77,14 @@ function getSchoolDaerah(kod) {
     return schoolDaerahMap[kod] || 'TIADA REKOD';
 }
 
-// 1. FETCH DATA (DUAL-FETCH) & TENTUKAN TAHUN
 async function fetchData() {
     try {
+        await envReady;
+        db = (await initDatabaseClient()) || getDatabaseClient();
+        if (!db) {
+            throw new Error("Klien pangkalan data gagal dimulakan.");
+        }
+
         const [resAnalisa, resSekolah] = await Promise.all([
             db.from('view_smpid_pppdm_analisa').select('*'),
             db.from('smpid_sekolah_data').select('kod_sekolah, jenis_sekolah, daerah')
@@ -112,13 +122,20 @@ async function fetchData() {
         processData(data);
         populateDaerahFilter();
         
-        // Memacu keseluruhan pengiraan KPI, Program Table dan Jadual Sekolah
         applyFilters(); 
 
-    } catch (e) {
-        console.error("Fetch Error:", e);
+    } catch {
         const tableBody = document.getElementById('comparisonTableBody');
-        if(tableBody) tableBody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-red-500 font-bold">Ralat memuatkan data. Sila semak sambungan internet.</td></tr>`;
+        if (tableBody) {
+            clearElement(tableBody);
+            const tr = document.createElement('tr');
+            const td = document.createElement('td');
+            td.colSpan = 6;
+            td.className = 'p-8 text-center text-red-500 font-bold';
+            td.textContent = 'Ralat memuatkan data. Sila semak sambungan internet.';
+            tr.appendChild(td);
+            tableBody.appendChild(tr);
+        }
     }
 }
 
@@ -187,17 +204,23 @@ function populateDaerahFilter() {
     const userRole = localStorage.getItem(APP_CONFIG.SESSION.USER_ROLE);
     if (['SUPER_ADMIN', 'JPNMEL'].includes(userRole)) {
         select.classList.remove('hidden');
-        select.innerHTML = '<option value="ALL">SEMUA DAERAH</option>';
+        clearElement(select);
+        const fragment = document.createDocumentFragment();
+        const defaultOpt = document.createElement('option');
+        defaultOpt.value = 'ALL';
+        defaultOpt.textContent = 'SEMUA DAERAH';
+        fragment.appendChild(defaultOpt);
         
         if (APP_CONFIG.PPD_MAPPING) {
             const uniqueDaerahs = [...new Set(Object.values(APP_CONFIG.PPD_MAPPING))].sort();
             uniqueDaerahs.forEach(d => {
                 const opt = document.createElement('option');
                 opt.value = d;
-                opt.innerText = d;
-                select.appendChild(opt);
+                opt.textContent = d;
+                fragment.appendChild(opt);
             });
         }
+        select.appendChild(fragment);
     } else {
         select.classList.add('hidden');
     }
@@ -210,14 +233,20 @@ function populateParlimenFilter() {
     const select = document.getElementById('filterParlimen');
     if(!select) return;
     
-    select.innerHTML = '<option value="ALL">SEMUA PARLIMEN</option>';
+    clearElement(select);
+    const fragment = document.createDocumentFragment();
+    const defaultOpt = document.createElement('option');
+    defaultOpt.value = 'ALL';
+    defaultOpt.textContent = 'SEMUA PARLIMEN';
+    fragment.appendChild(defaultOpt);
     
     parlimenArray.forEach(p => {
         const opt = document.createElement('option');
         opt.value = p;
-        opt.innerText = p;
-        select.appendChild(opt);
+        opt.textContent = p;
+        fragment.appendChild(opt);
     });
+    select.appendChild(fragment);
 }
 
 // 3. RENDER KPI SECARA DINAMIK
@@ -404,61 +433,116 @@ window.applyFilters = function() {
 function renderTable(dataList) {
     const tbody = document.getElementById('comparisonTableBody');
     if(!tbody) return;
-    tbody.innerHTML = '';
+    clearElement(tbody);
 
     if(dataList.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-slate-400 border-b border-slate-100">
-            <div class="flex flex-col items-center justify-center">
-                <i class="fas fa-folder-open text-4xl mb-3 opacity-30"></i>
-                <span class="font-bold text-sm">Tiada rekod sekolah dalam kategori ini.</span>
-            </div>
-        </td></tr>`;
+        const emptyTr = document.createElement('tr');
+        const emptyTd = document.createElement('td');
+        emptyTd.colSpan = 6;
+        emptyTd.className = 'p-8 text-center text-slate-400 border-b border-slate-100';
+        const box = document.createElement('div');
+        box.className = 'flex flex-col items-center justify-center';
+        const icon = document.createElement('i');
+        icon.className = 'fas fa-folder-open text-4xl mb-3 opacity-30';
+        const span = document.createElement('span');
+        span.className = 'font-bold text-sm';
+        span.textContent = 'Tiada rekod sekolah dalam kategori ini.';
+        box.appendChild(icon);
+        box.appendChild(span);
+        emptyTd.appendChild(box);
+        emptyTr.appendChild(emptyTd);
+        tbody.appendChild(emptyTr);
         return;
     }
 
+    const fragment = document.createDocumentFragment();
     dataList.forEach(s => {
         const sCurr = s.scores[yearCurrent] || 0;
         const sPrev = s.scores[yearPrev] || 0;
         const totalActs = s.activities.length;
-        
-        let trendBadge = '';
-        
-        if (totalActs === 0) {
-             trendBadge = `<span class="inline-flex items-center gap-1 bg-red-50 text-red-600 text-[10px] px-2 py-1 rounded font-bold border border-red-100">SIFAR</span>`;
-        } else if (sCurr > sPrev) {
-            trendBadge = `<span class="inline-flex items-center gap-1 bg-green-50 text-green-700 text-[10px] px-2 py-1 rounded font-bold border border-green-200"><i class="fas fa-arrow-up"></i> NAIK</span>`;
-        } else if (sCurr < sPrev) {
-            trendBadge = `<span class="inline-flex items-center gap-1 bg-orange-50 text-orange-600 text-[10px] px-2 py-1 rounded font-bold border border-orange-200"><i class="fas fa-arrow-down"></i> TURUN</span>`;
-        } else {
-            trendBadge = `<span class="inline-flex items-center gap-1 bg-slate-50 text-slate-500 text-[10px] px-2 py-1 rounded font-bold border border-slate-200">KEKAL</span>`;
-        }
-
         const rowClass = totalActs === 0 ? 'bg-red-50/30' : 'bg-white';
 
-        const row = `
-        <tr class="${rowClass} border-b border-slate-50 hover:bg-indigo-50/50 transition group">
-            <td class="px-6 py-3 font-mono text-xs font-bold text-slate-500 group-hover:text-indigo-600">${s.kod}</td>
-            <td class="px-6 py-3 font-bold text-slate-700 text-xs md:text-sm">
-                ${s.nama}
-                <div class="flex items-center gap-2 mt-0.5">
-                    <span class="text-[9px] text-slate-400 uppercase tracking-wide font-semibold">${s.parlimen}</span>
-                    <span class="text-[9px] px-1.5 py-0.5 rounded border border-slate-200 bg-slate-50 text-slate-500 font-bold">${s.type}</span>
-                </div>
-            </td>
-            <td class="px-6 py-3 text-center font-black text-green-600 border-x border-slate-100 text-sm">${sCurr}</td>
-            <td class="px-6 py-3 text-center font-bold text-slate-400 text-sm">${sPrev}</td>
-            <td class="px-6 py-3 text-center">${trendBadge}</td>
-            <td class="px-6 py-3 text-center">
-                <button onclick="viewSchoolDetail('${s.kod}')" class="text-slate-400 hover:text-indigo-600 hover:bg-white p-2 rounded-full transition shadow-sm border border-transparent hover:border-slate-200" title="Lihat Perincian">
-                    <i class="fas fa-chevron-right"></i>
-                </button>
-            </td>
-        </tr>`;
-        tbody.innerHTML += row;
+        const tr = document.createElement('tr');
+        tr.className = `${rowClass} border-b border-slate-50 hover:bg-indigo-50/50 transition group`;
+
+        const tdKod = document.createElement('td');
+        tdKod.className = 'px-6 py-3 font-mono text-xs font-bold text-slate-500 group-hover:text-indigo-600';
+        tdKod.textContent = s.kod;
+
+        const tdNama = document.createElement('td');
+        tdNama.className = 'px-6 py-3 font-bold text-slate-700 text-xs md:text-sm';
+        tdNama.appendChild(document.createTextNode(s.nama || '-'));
+
+        const metaDiv = document.createElement('div');
+        metaDiv.className = 'flex items-center gap-2 mt-0.5';
+        const parlimenSpan = document.createElement('span');
+        parlimenSpan.className = 'text-[9px] text-slate-400 uppercase tracking-wide font-semibold';
+        parlimenSpan.textContent = s.parlimen;
+        const typeSpan = document.createElement('span');
+        typeSpan.className = 'text-[9px] px-1.5 py-0.5 rounded border border-slate-200 bg-slate-50 text-slate-500 font-bold';
+        typeSpan.textContent = s.type;
+        metaDiv.appendChild(parlimenSpan);
+        metaDiv.appendChild(typeSpan);
+        tdNama.appendChild(metaDiv);
+
+        const tdCurr = document.createElement('td');
+        tdCurr.className = 'px-6 py-3 text-center font-black text-green-600 border-x border-slate-100 text-sm';
+        tdCurr.textContent = String(sCurr);
+
+        const tdPrev = document.createElement('td');
+        tdPrev.className = 'px-6 py-3 text-center font-bold text-slate-400 text-sm';
+        tdPrev.textContent = String(sPrev);
+
+        const tdTrend = document.createElement('td');
+        tdTrend.className = 'px-6 py-3 text-center';
+        const badge = document.createElement('span');
+        
+        if (totalActs === 0) {
+            badge.className = 'inline-flex items-center gap-1 bg-red-50 text-red-600 text-[10px] px-2 py-1 rounded font-bold border border-red-100';
+            badge.textContent = 'SIFAR';
+        } else if (sCurr > sPrev) {
+            badge.className = 'inline-flex items-center gap-1 bg-green-50 text-green-700 text-[10px] px-2 py-1 rounded font-bold border border-green-200';
+            const upIcon = document.createElement('i');
+            upIcon.className = 'fas fa-arrow-up';
+            badge.appendChild(upIcon);
+            badge.appendChild(document.createTextNode(' NAIK'));
+        } else if (sCurr < sPrev) {
+            badge.className = 'inline-flex items-center gap-1 bg-orange-50 text-orange-600 text-[10px] px-2 py-1 rounded font-bold border border-orange-200';
+            const downIcon = document.createElement('i');
+            downIcon.className = 'fas fa-arrow-down';
+            badge.appendChild(downIcon);
+            badge.appendChild(document.createTextNode(' TURUN'));
+        } else {
+            badge.className = 'inline-flex items-center gap-1 bg-slate-50 text-slate-500 text-[10px] px-2 py-1 rounded font-bold border border-slate-200';
+            badge.textContent = 'KEKAL';
+        }
+        tdTrend.appendChild(badge);
+
+        const tdAction = document.createElement('td');
+        tdAction.className = 'px-6 py-3 text-center';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-slate-400 hover:text-indigo-600 hover:bg-white p-2 rounded-full transition shadow-sm border border-transparent hover:border-slate-200';
+        btn.title = 'Lihat Perincian';
+        const chevronIcon = document.createElement('i');
+        chevronIcon.className = 'fas fa-chevron-right';
+        btn.appendChild(chevronIcon);
+        btn.addEventListener('click', () => {
+            window.viewSchoolDetail(s.kod);
+        });
+        tdAction.appendChild(btn);
+
+        tr.appendChild(tdKod);
+        tr.appendChild(tdNama);
+        tr.appendChild(tdCurr);
+        tr.appendChild(tdPrev);
+        tr.appendChild(tdTrend);
+        tr.appendChild(tdAction);
+        fragment.appendChild(tr);
     });
+    tbody.appendChild(fragment);
 }
 
-// 6. RENDER JADUAL PROGRAM (Dynamic by District)
 function renderProgramTable() {
     const tbody = document.getElementById('programTableBody');
     if(!tbody) return;
@@ -472,50 +556,60 @@ function renderProgramTable() {
         };
     });
 
-    // Susun jadual berdasarkan penyertaan tahun terkini secara menurun
     progArray.sort((a, b) => b.totalCurr - a.totalCurr);
 
-    tbody.innerHTML = '';
+    clearElement(tbody);
     
     if (progArray.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="8" class="p-8 text-center text-slate-400">Tiada rekod program direkodkan untuk saringan ini.</td></tr>`;
+        const emptyTr = document.createElement('tr');
+        const emptyTd = document.createElement('td');
+        emptyTd.colSpan = 8;
+        emptyTd.className = 'p-8 text-center text-slate-400';
+        emptyTd.textContent = 'Tiada rekod program direkodkan untuk saringan ini.';
+        emptyTr.appendChild(emptyTd);
+        tbody.appendChild(emptyTr);
         return;
     }
 
+    const fragment = document.createDocumentFragment();
     progArray.forEach((prog, index) => {
         const sPrev = prog.stats[yearPrev] || { SR: 0, SM: 0, Total: 0 };
         const sCurr = prog.stats[yearCurrent] || { SR: 0, SM: 0, Total: 0 }; 
         
-        // Gelapkan sedikit baris jika program tersebut tiada penyertaan pada tahun terkini
         const rowClass = sCurr.Total === 0 ? 'bg-slate-50/70 opacity-75' : 'bg-white hover:bg-purple-50/30';
+        const tr = document.createElement('tr');
+        tr.className = `${rowClass} border-b border-slate-100 transition duration-200`;
+
+        const cells = [
+            { text: String(index + 1), cls: 'px-6 py-3 text-center text-xs font-bold text-slate-400' },
+            { text: prog.name, cls: 'px-6 py-3 font-bold text-slate-700 text-xs md:text-sm leading-snug' },
+            { text: String(sPrev.SR), cls: 'px-3 py-3 text-center text-xs font-medium text-slate-500 bg-slate-50/50' },
+            { text: String(sPrev.SM), cls: 'px-3 py-3 text-center text-xs font-medium text-slate-500 bg-slate-50/50' },
+            { text: String(sPrev.Total), cls: 'px-3 py-3 text-center text-xs font-black text-slate-600 bg-slate-100/60' },
+            { text: String(sCurr.SR), cls: 'px-3 py-3 text-center text-xs font-bold text-green-600 bg-green-50/20' },
+            { text: String(sCurr.SM), cls: 'px-3 py-3 text-center text-xs font-bold text-green-600 bg-green-50/20' },
+            { text: String(sCurr.Total), cls: 'px-3 py-3 text-center text-sm font-black text-green-700 bg-green-50/60' }
+        ];
+
+        cells.forEach(c => {
+            const td = document.createElement('td');
+            td.className = c.cls;
+            td.textContent = c.text;
+            tr.appendChild(td);
+        });
         
-        tbody.innerHTML += `
-        <tr class="${rowClass} border-b border-slate-100 transition duration-200">
-            <td class="px-6 py-3 text-center text-xs font-bold text-slate-400">${index + 1}</td>
-            <td class="px-6 py-3 font-bold text-slate-700 text-xs md:text-sm leading-snug">${prog.name}</td>
-            
-            <!-- Tahun Terdahulu -->
-            <td class="px-3 py-3 text-center text-xs font-medium text-slate-500 bg-slate-50/50">${sPrev.SR}</td>
-            <td class="px-3 py-3 text-center text-xs font-medium text-slate-500 bg-slate-50/50">${sPrev.SM}</td>
-            <td class="px-3 py-3 text-center text-xs font-black text-slate-600 bg-slate-100/60">${sPrev.Total}</td>
-            
-            <!-- Tahun Terkini -->
-            <td class="px-3 py-3 text-center text-xs font-bold text-green-600 bg-green-50/20">${sCurr.SR}</td>
-            <td class="px-3 py-3 text-center text-xs font-bold text-green-600 bg-green-50/20">${sCurr.SM}</td>
-            <td class="px-3 py-3 text-center text-sm font-black text-green-700 bg-green-50/60">${sCurr.Total}</td>
-        </tr>`;
+        fragment.appendChild(tr);
     });
+    tbody.appendChild(fragment);
 }
 
-// 7. FUNGSI SOKONGAN (CSV & DETAIL)
 window.downloadCSV = function() {
     if (!filteredDataForCSV || filteredDataForCSV.length === 0) {
         Swal.fire("Tiada Data", "Sila pilih filter yang mempunyai data.", "info");
         return;
     }
 
-    let csvContent = "data:text/csv;charset=utf-8,\uFEFF";
-    csvContent += `KOD SEKOLAH,NAMA SEKOLAH,JENIS SEKOLAH,DAERAH,PARLIMEN,SKOR ${yearCurrent},SKOR ${yearPrev},JUMLAH AKTIVITI,STATUS\n`;
+    let csvContent = `KOD SEKOLAH,NAMA SEKOLAH,JENIS SEKOLAH,DAERAH,PARLIMEN,SKOR ${yearCurrent},SKOR ${yearPrev},JUMLAH AKTIVITI,STATUS\n`;
 
     filteredDataForCSV.forEach(s => {
         const cleanNama = `"${s.nama.replace(/"/g, '""')}"`;
@@ -531,14 +625,22 @@ window.downloadCSV = function() {
         csvContent += `${s.kod},${cleanNama},${s.type},${cleanDaerah},${cleanParlimen},${sCurr},${sPrev},${s.activities.length},${status}\n`;
     });
 
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    const fileName = `Analisa_PPPDM_${activeCardFilter}_${new Date().toISOString().slice(0,10)}.csv`;
-    link.setAttribute("download", fileName);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    try {
+        const link = document.createElement("a");
+        link.href = url;
+        const fileName = `Analisa_PPPDM_${activeCardFilter}_${new Date().toISOString().slice(0,10)}.csv`;
+        link.download = fileName;
+        link.style.display = "none";
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    } finally {
+        setTimeout(() => {
+            URL.revokeObjectURL(url);
+        }, 0);
+    }
 }
 
 window.viewSchoolDetail = function(kod) {
@@ -558,29 +660,39 @@ function populateDetailCard(school) {
     document.getElementById('scorePrev').innerText = school.scores[yearPrev] || 0;
 
     const list = document.getElementById('activityList');
-    list.innerHTML = '';
+    clearElement(list);
 
     const sortedActs = school.activities.sort((a,b) => b.tahun - a.tahun);
 
     if (sortedActs.length === 0) {
-        list.innerHTML = `<div class="p-6 bg-red-50 border border-red-100 border-dashed rounded-xl text-center text-red-400 text-xs font-bold italic">
-            <i class="fas fa-exclamation-circle mb-2 text-lg"></i><br>
-            Sekolah ini belum pernah menyertai sebarang program.
-        </div>`;
+        const emptyBox = document.createElement('div');
+        emptyBox.className = 'p-6 bg-red-50 border border-red-100 border-dashed rounded-xl text-center text-red-400 text-xs font-bold italic';
+        const warnIcon = document.createElement('i');
+        warnIcon.className = 'fas fa-exclamation-circle mb-2 text-lg block';
+        emptyBox.appendChild(warnIcon);
+        emptyBox.appendChild(document.createTextNode('Sekolah ini belum pernah menyertai sebarang program.'));
+        list.appendChild(emptyBox);
     } else {
+        const fragment = document.createDocumentFragment();
         sortedActs.forEach(act => {
             const isCurrent = act.tahun === yearCurrent;
             const yearClass = isCurrent 
                 ? 'bg-green-600 text-white border-green-600' 
                 : 'bg-slate-200 text-slate-600 border-slate-300';
             
-            const item = `
-            <div class="flex items-start gap-3 p-3 rounded-lg border border-slate-100 bg-white shadow-sm hover:shadow-md transition mb-2">
-                <span class="${yearClass} text-[10px] font-bold px-2 py-1 rounded shadow-sm border mt-0.5 min-w-[50px] text-center">${act.tahun}</span>
-                <span class="text-xs font-semibold text-slate-700 leading-snug">${act.program}</span>
-            </div>`;
-            list.innerHTML += item;
+            const itemDiv = document.createElement('div');
+            itemDiv.className = 'flex items-start gap-3 p-3 rounded-lg border border-slate-100 bg-white shadow-sm hover:shadow-md transition mb-2';
+            const yearSpan = document.createElement('span');
+            yearSpan.className = `${yearClass} text-[10px] font-bold px-2 py-1 rounded shadow-sm border mt-0.5 min-w-[50px] text-center`;
+            yearSpan.textContent = String(act.tahun || '-');
+            const progSpan = document.createElement('span');
+            progSpan.className = 'text-xs font-semibold text-slate-700 leading-snug';
+            progSpan.textContent = act.program;
+            itemDiv.appendChild(yearSpan);
+            itemDiv.appendChild(progSpan);
+            fragment.appendChild(itemDiv);
         });
+        list.appendChild(fragment);
     }
 }
 
@@ -588,7 +700,6 @@ window.closeDetail = function() {
     document.getElementById('schoolDetailCard').classList.add('hidden');
 }
 
-// SEARCH
 window.handleSearch = function(query) {
     const resultBox = document.getElementById('searchResults');
     if (query.length < 3) {
@@ -599,26 +710,34 @@ window.handleSearch = function(query) {
     const q = query.toUpperCase();
     const matches = globalData.filter(s => s.nama.toUpperCase().includes(q) || s.kod.toUpperCase().includes(q)).slice(0, 6);
 
-    resultBox.innerHTML = '';
+    clearElement(resultBox);
     if (matches.length > 0) {
         resultBox.classList.remove('hidden');
+        const fragment = document.createDocumentFragment();
         matches.forEach(s => {
             const div = document.createElement('div');
-            div.className = 'p-3 hover:bg-blue-50 cursor-pointer transition flex justify-between items-center border-b border-slate-50 last:border-0';
-            div.innerHTML = `
-                <div>
-                    <div class="font-bold text-xs text-slate-800">${s.nama}</div>
-                    <div class="text-[9px] text-slate-400 font-mono font-bold">${s.kod}</div>
-                </div>
-                <i class="fas fa-chevron-right text-slate-300 text-xs"></i>
-            `;
+            div.className = 'min-h-[44px] p-3 hover:bg-blue-50 cursor-pointer transition flex justify-between items-center border-b border-slate-50 last:border-0';
+            const infoWrap = document.createElement('div');
+            const nameDiv = document.createElement('div');
+            nameDiv.className = 'font-bold text-xs text-slate-800';
+            nameDiv.textContent = s.nama;
+            const kodDiv = document.createElement('div');
+            kodDiv.className = 'text-[9px] text-slate-400 font-mono font-bold';
+            kodDiv.textContent = s.kod;
+            infoWrap.appendChild(nameDiv);
+            infoWrap.appendChild(kodDiv);
+            const arrowIcon = document.createElement('i');
+            arrowIcon.className = 'fas fa-chevron-right text-slate-300 text-xs';
+            div.appendChild(infoWrap);
+            div.appendChild(arrowIcon);
             div.onclick = () => {
                 populateDetailCard(s);
                 resultBox.classList.add('hidden');
                 document.getElementById('searchBoxDetail').value = '';
             };
-            resultBox.appendChild(div);
+            fragment.appendChild(div);
         });
+        resultBox.appendChild(fragment);
     } else {
         resultBox.classList.add('hidden');
     }
