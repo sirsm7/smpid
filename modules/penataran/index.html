@@ -5,11 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>NADIM - Penataran Sekolah Digital</title>
     
-    <script type="module" src="../../js/config/config.js?v=2026.6"></script>
-    <script type="module" src="../../js/core/auth.guard.js"></script>
+    <script type="module" src="/js/config/config.js?v=2026.6"></script>
+    <script type="module" src="/js/core/auth.guard.js"></script>
 
     <meta name="theme-color" content="#1e40af">
-    <link rel="icon" href="../../icoppdag.png">
+    <link rel="icon" href="/icoppdag.png">
     
     <!-- TAILWIND CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -229,6 +229,7 @@
                             Admin DELIMa
                         </h4>
                         <div id="container-admin-delima" class="grid gap-3"></div>
+                        <div id="container-admin-delima-libat-urus" class="mt-3"></div>
                     </section>
 
                     <section id="sec-ppdm" class="bg-white p-6 md:p-8 rounded-3xl shadow-sm border border-slate-200 border-l-8 border-l-amber-500">
@@ -329,10 +330,9 @@
         </main>
     </div>
 
-    <!-- Hidden PDF Template -->
     <div id="pdf-template">
         <div class="pdf-header">
-            <img src="../../icoppdag.png" style="height: 60px; margin-bottom: 10px; display: block; margin-left: auto; margin-right: auto;">
+            <img src="/icoppdag.png" style="height: 60px; margin-bottom: 10px; display: block; margin-left: auto; margin-right: auto;">
             <h3 id="pdf-header-daerah" style="font-size: 14px; font-weight: bold; margin: 0; padding: 0;">PEJABAT PENDIDIKAN DAERAH</h3>
             <h2 style="font-size: 18px; font-weight: bold; margin: 5px 0 0 0; padding: 0;">LAPORAN PENGURUSAN DIGITAL SEKOLAH</h2>
         </div>
@@ -379,14 +379,15 @@
         </div>
     </div>
 
-    <script type="module" src="../../js/core/db.js"></script>
-    <script type="module" src="../../js/services/school.service.js"></script>
-    <script type="module" src="../../js/services/penataran.service.js?v=2026.9"></script>
-    <script type="module" src="script.js?v=2026.11"></script>
+    <script type="module" src="/js/core/db.js?v=2026.5"></script>
+    <script type="module" src="/js/services/school.service.js"></script>
+    <script type="module" src="/js/services/libat_urus.service.js?v=2026.2"></script>
+    <script type="module" src="/js/services/penataran.service.js?v=2026.10"></script>
+    <script type="module" src="/modules/penataran/script.js?v=2026.12"></script>
 
     <script>
         function kembaliKePortal() {
-            window.location.href = '../../user.html';
+            window.location.href = '/user.html';
         }
 
         function jumpToSubSection(sectionId) {

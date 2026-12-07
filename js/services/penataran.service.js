@@ -6,8 +6,10 @@
 
 import { envReady } from '../config/config.js';
 import { initDatabaseClient, getDatabaseClient } from '../core/db.js';
+import { libatUrusService } from './libat_urus.service.js';
 
-export const PENATARAN_SCHEMA_VERSION = '2026.3-pds';
+export const PENATARAN_SCHEMA_VERSION = '2026.4-pds';
+export const LIBAT_URUS_MAX_SCORE = 3;
 
 export const PENATARAN_SECTIONS = Object.freeze([
     Object.freeze({
@@ -133,9 +135,30 @@ export function normalizePenataranRecord(record) {
         rawDimensi.keistimewaan_sekolah = rawDimensi['Keistimewaan Sekolah / Jaringan & Jalinan'];
     }
 
+    const resolvedYear = Number(record.tahun) || getCurrentPenataranYear();
+    const rawLibatUrus =
+        rawDimensi.libat_urus_delima &&
+        typeof rawDimensi.libat_urus_delima === 'object' &&
+        !Array.isArray(rawDimensi.libat_urus_delima)
+            ? rawDimensi.libat_urus_delima
+            : null;
+
+    if (rawLibatUrus) {
+        const count = Math.max(0, parseInt(rawLibatUrus.count, 10) || 0);
+        const hasReport = Boolean(rawLibatUrus.hasReport) || count > 0 || Number(rawLibatUrus.score) > 0;
+        rawDimensi.libat_urus_delima = {
+            ...rawLibatUrus,
+            targetYear: Number(rawLibatUrus.targetYear) || (resolvedYear - 1),
+            hasReport,
+            count: hasReport ? Math.max(1, count) : 0,
+            statusLabel: hasReport ? 'ADA' : 'TIADA',
+            score: hasReport ? LIBAT_URUS_MAX_SCORE : 0
+        };
+    }
+
     return {
         ...record,
-        tahun: Number(record.tahun) || getCurrentPenataranYear(),
+        tahun: resolvedYear,
         skor_dimensi: rawDimensi
     };
 }
@@ -317,6 +340,18 @@ export const PenataranService = {
     async getGuruCertStatsPreviousYear(kodSekolah, bilGuru, currentYear = getCurrentPenataranYear()) {
         const currYear = Number(currentYear) || getCurrentPenataranYear();
         return this.getGuruCertStatsByYear(kodSekolah, bilGuru, currYear - 1, currYear);
+    },
+
+    async getLibatUrusCriteria(kodSekolah, currentYear = getCurrentPenataranYear()) {
+        await resolveDbClient();
+        const currYear = Number(currentYear) || getCurrentPenataranYear();
+        return libatUrusService.evaluatePenataranCriteria(kodSekolah, currYear);
+    },
+
+    async getLibatUrusCriteriaMap(currentYear = getCurrentPenataranYear()) {
+        await resolveDbClient();
+        const currYear = Number(currentYear) || getCurrentPenataranYear();
+        return libatUrusService.getPenataranCriteriaMap(currYear);
     },
 
     async getAvailableYears() {

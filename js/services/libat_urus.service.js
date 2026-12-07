@@ -183,6 +183,104 @@ class LibatUrusService {
 
         return true;
     }
+
+    async evaluatePenataranCriteria(kodSekolah, tahunPenataran = new Date().getFullYear()) {
+        const normalizedKod = String(kodSekolah || '').trim().toUpperCase();
+        const assessmentYear = parseInt(tahunPenataran, 10) || new Date().getFullYear();
+        const targetYear = assessmentYear - 1;
+
+        if (!normalizedKod) {
+            return {
+                kod_sekolah: '',
+                assessmentYear,
+                targetYear,
+                hasReport: false,
+                count: 0,
+                statusLabel: 'TIADA',
+                score: 0
+            };
+        }
+
+        const db = getDatabaseClient();
+        if (!db) throw new Error("Sambungan pangkalan data disekat.");
+
+        const startDate = `${targetYear}-01-01`;
+        const endDate = `${targetYear}-12-31`;
+
+        const { data, error } = await db
+            .from(this.tableName)
+            .select('id, tarikh_laksana')
+            .eq('kod_sekolah', normalizedKod)
+            .gte('tarikh_laksana', startDate)
+            .lte('tarikh_laksana', endDate);
+
+        if (error) {
+            throw new Error(error.message);
+        }
+
+        const reports = Array.isArray(data) ? data : [];
+        const count = reports.length;
+        const hasReport = count > 0;
+
+        return {
+            kod_sekolah: normalizedKod,
+            assessmentYear,
+            targetYear,
+            hasReport,
+            count,
+            statusLabel: hasReport ? 'ADA' : 'TIADA',
+            score: hasReport ? 3 : 0
+        };
+    }
+
+    async getPenataranCriteriaMap(tahunPenataran = new Date().getFullYear()) {
+        const assessmentYear = parseInt(tahunPenataran, 10) || new Date().getFullYear();
+        const targetYear = assessmentYear - 1;
+
+        const db = getDatabaseClient();
+        if (!db) throw new Error("Sambungan pangkalan data disekat.");
+
+        const startDate = `${targetYear}-01-01`;
+        const endDate = `${targetYear}-12-31`;
+
+        const { data, error } = await db
+            .from(this.tableName)
+            .select('kod_sekolah, tarikh_laksana')
+            .gte('tarikh_laksana', startDate)
+            .lte('tarikh_laksana', endDate);
+
+        if (error) {
+            throw new Error(error.message);
+        }
+
+        const countsBySchool = {};
+        (Array.isArray(data) ? data : []).forEach((row) => {
+            const kod = String(row && row.kod_sekolah ? row.kod_sekolah : '').trim().toUpperCase();
+            if (!kod) {
+                return;
+            }
+            countsBySchool[kod] = (countsBySchool[kod] || 0) + 1;
+        });
+
+        const bySchool = {};
+        Object.entries(countsBySchool).forEach(([kod, count]) => {
+            bySchool[kod] = {
+                kod_sekolah: kod,
+                assessmentYear,
+                targetYear,
+                hasReport: count > 0,
+                count,
+                statusLabel: count > 0 ? 'ADA' : 'TIADA',
+                score: count > 0 ? 3 : 0
+            };
+        });
+
+        return {
+            assessmentYear,
+            targetYear,
+            bySchool
+        };
+    }
 }
 
 export const libatUrusService = new LibatUrusService();

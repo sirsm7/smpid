@@ -8,10 +8,11 @@
 import {
     PenataranService,
     PENATARAN_SCHEMA_VERSION,
+    LIBAT_URUS_MAX_SCORE,
     getCurrentPenataranYear
-} from '../../js/services/penataran.service.js?v=2026.9';
-import { SchoolService } from '../../js/services/school.service.js';
-import { APP_CONFIG } from '../../js/config/app.config.js';
+} from '/js/services/penataran.service.js';
+import { SchoolService } from '/js/services/school.service.js';
+import { APP_CONFIG } from '/js/config/app.config.js';
 
 const initialActiveYear = getCurrentPenataranYear();
 let radarChartInstance = null;
@@ -38,6 +39,15 @@ let latestGuruCertStats = {
 };
 let viewedGuruCertStats = {
     ...latestGuruCertStats
+};
+let latestLibatUrusCriteria = {
+    kod_sekolah: '',
+    assessmentYear: initialActiveYear,
+    targetYear: initialActiveYear - 1,
+    hasReport: false,
+    count: 0,
+    statusLabel: 'TIADA',
+    score: 0
 };
 
 const PENYELARAS_ICT_ITEMS = [
@@ -78,12 +88,12 @@ const INOVASI_DIGITAL_OPTIONS = [
 
 const COMPONENT_MAX_SCORES = Object.freeze({
     penyelaras_ict: 15,
-    admin_delima: 15,
+    admin_delima: 18,
     ppdm: 9,
     dcs: 3,
     pensijilan: 3,
     keistimewaan: 9,
-    total: 54
+    total: 57
 });
 
 function clearElement(el) {
@@ -124,7 +134,7 @@ document.addEventListener('DOMContentLoaded', () => {
 async function initPenataran() {
     const kodSekolah = localStorage.getItem(APP_CONFIG.SESSION.USER_KOD);
     if (!kodSekolah) {
-        window.location.replace('../../index.html');
+        window.location.replace('/index.html');
         return;
     }
 
@@ -216,12 +226,21 @@ async function initPenataran() {
             if (dimData && dimData.jawapan) {
                 hydrateSavedAnswers(dimData.jawapan);
             }
+            if (dimData && dimData.libat_urus_delima) {
+                latestLibatUrusCriteria = {
+                    ...latestLibatUrusCriteria,
+                    ...dimData.libat_urus_delima
+                };
+            }
         } else {
             hasCurrentYearRecord = false;
             if (sb) sb.classList.add('hidden');
         }
 
-        await refreshGuruCertifications(kodSekolah, false);
+        await Promise.all([
+            refreshGuruCertifications(kodSekolah, false),
+            refreshLibatUrusCriteria(kodSekolah, activeYear)
+        ]);
         calculateScore(true);
     } catch (e) {
         Swal.fire('Amaran Sistem', 'Tidak dapat menarik profil penuh. Anda boleh teruskan pengisian.', 'warning');
@@ -806,6 +825,104 @@ function renderGuruCertSummaryUI(stats, notifyUserOnZero) {
     container.appendChild(tableWrap);
 }
 
+async function refreshLibatUrusCriteria(kodSekolah, currentYear = getCurrentPenataranYear()) {
+    const activeYear = Number(currentYear) || getCurrentPenataranYear();
+    const targetYear = activeYear - 1;
+    const normalizedKod = String(kodSekolah || '').trim().toUpperCase();
+
+    try {
+        const result = await PenataranService.getLibatUrusCriteria(normalizedKod, activeYear);
+        latestLibatUrusCriteria = {
+            kod_sekolah: normalizedKod,
+            assessmentYear: activeYear,
+            targetYear: Number(result && result.targetYear) || targetYear,
+            hasReport: Boolean(result && result.hasReport),
+            count: Math.max(0, parseInt(result && result.count, 10) || 0),
+            statusLabel: result && result.hasReport ? 'ADA' : 'TIADA',
+            score: result && result.hasReport ? LIBAT_URUS_MAX_SCORE : 0
+        };
+    } catch {
+        latestLibatUrusCriteria = {
+            kod_sekolah: normalizedKod,
+            assessmentYear: activeYear,
+            targetYear,
+            hasReport: false,
+            count: 0,
+            statusLabel: 'TIADA',
+            score: 0
+        };
+    }
+
+    renderLibatUrusSummaryUI(latestLibatUrusCriteria);
+}
+
+function renderLibatUrusSummaryUI(criteria) {
+    const container = document.getElementById('container-admin-delima-libat-urus');
+    if (!container) return;
+    clearElement(container);
+
+    const hasReport = Boolean(criteria && criteria.hasReport);
+    const targetYear = Number(criteria && criteria.targetYear) || (getCurrentPenataranYear() - 1);
+    const count = Math.max(0, parseInt(criteria && criteria.count, 10) || 0);
+    const score = hasReport ? LIBAT_URUS_MAX_SCORE : 0;
+    const statusLabel = hasReport ? 'ADA' : 'TIADA';
+
+    const card = document.createElement('div');
+    card.className = 'bg-slate-50 p-4 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border border-slate-200';
+
+    const leftCol = document.createElement('div');
+    leftCol.className = 'space-y-1 min-w-0';
+
+    const titleRow = document.createElement('div');
+    titleRow.className = 'flex flex-wrap items-center gap-2';
+
+    const titleSpan = document.createElement('span');
+    titleSpan.className = 'text-sm font-bold text-slate-700 leading-snug';
+    titleSpan.textContent = 'Laporan Libat Urus DELIMa';
+
+    const autoTag = document.createElement('span');
+    autoTag.className = 'px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-blue-100 text-blue-800 border border-blue-200';
+    autoTag.textContent = 'Semakan Auto';
+
+    titleRow.appendChild(titleSpan);
+    titleRow.appendChild(autoTag);
+
+    const descP = document.createElement('p');
+    descP.className = 'text-xs text-slate-500 font-medium leading-relaxed';
+    descP.textContent = hasReport
+        ? `Pelaporan tahun ${targetYear} dikesan (${count} laporan dihantar • Maksimum ${LIBAT_URUS_MAX_SCORE} markah diberi).`
+        : `Tiada pelaporan bertarikh laksana tahun ${targetYear} dikesan untuk sekolah ini (0 markah).`;
+
+    leftCol.appendChild(titleRow);
+    leftCol.appendChild(descP);
+
+    const rightCol = document.createElement('div');
+    rightCol.className = 'flex items-center gap-2 shrink-0 w-full sm:w-auto justify-end';
+
+    const scoreBadge = document.createElement('span');
+    scoreBadge.className = hasReport
+        ? 'px-3 py-2 rounded-xl text-xs font-black bg-emerald-50 text-emerald-700 border border-emerald-200'
+        : 'px-3 py-2 rounded-xl text-xs font-black bg-slate-100 text-slate-500 border border-slate-200';
+    scoreBadge.textContent = `${score} / ${LIBAT_URUS_MAX_SCORE} Markah`;
+
+    const statusPill = document.createElement('div');
+    statusPill.className = hasReport
+        ? 'min-h-[44px] px-5 py-2.5 flex items-center justify-center gap-2 rounded-xl border-2 border-emerald-600 bg-emerald-600 text-white font-black text-xs tracking-wider shadow-sm'
+        : 'min-h-[44px] px-5 py-2.5 flex items-center justify-center gap-2 rounded-xl border-2 border-slate-700 bg-slate-700 text-white font-black text-xs tracking-wider shadow-sm';
+
+    const statusIcon = document.createElement('i');
+    statusIcon.className = hasReport ? 'fas fa-check-circle' : 'fas fa-times-circle';
+    statusPill.appendChild(statusIcon);
+    statusPill.appendChild(document.createTextNode(statusLabel));
+
+    rightCol.appendChild(scoreBadge);
+    rightCol.appendChild(statusPill);
+
+    card.appendChild(leftCol);
+    card.appendChild(rightCol);
+    container.appendChild(card);
+}
+
 function hydrateSavedAnswers(jawapan) {
     if (!jawapan || typeof jawapan !== 'object') return;
 
@@ -849,7 +966,8 @@ function resolveHighestTierScore(negeriCount, kebangsaanCount, antarabangsaCount
 window.calculateScore = function(isSilentInit = false) {
     const answers = {};
     let answeredCount = 0;
-    const totalCriteria = 18;
+    let manualAnsweredCount = 0;
+    const totalCriteria = 19;
 
     let skorPenyelarasIct = 0;
     PENYELARAS_ICT_ITEMS.forEach((item) => {
@@ -857,16 +975,24 @@ window.calculateScore = function(isSilentInit = false) {
         if (val) {
             answers[item.key] = val;
             answeredCount += 1;
+            manualAnsweredCount += 1;
             if (val === 'ADA') skorPenyelarasIct += 3;
         }
     });
 
-    let skorAdminDelima = 0;
+    const skorLibatUrus = latestLibatUrusCriteria && latestLibatUrusCriteria.hasReport
+        ? LIBAT_URUS_MAX_SCORE
+        : 0;
+    answers.libat_urus_delima = skorLibatUrus > 0 ? 'ADA' : 'TIADA';
+    answeredCount += 1;
+
+    let skorAdminDelima = skorLibatUrus;
     ADMIN_DELIMA_ITEMS.forEach((item) => {
         const val = getRadioValue(item.key);
         if (val) {
             answers[item.key] = val;
             answeredCount += 1;
+            manualAnsweredCount += 1;
             if (val === 'ADA') skorAdminDelima += 3;
         }
     });
@@ -876,6 +1002,7 @@ window.calculateScore = function(isSilentInit = false) {
     if (bilPenyertaanPpdm !== null) {
         answers.ppdm_bil_penyertaan = bilPenyertaanPpdm;
         answeredCount += 1;
+        manualAnsweredCount += 1;
         if (bilPenyertaanPpdm > 5) {
             skorPenyertaanPpdm = 3;
         } else if (bilPenyertaanPpdm >= 1) {
@@ -891,6 +1018,7 @@ window.calculateScore = function(isSilentInit = false) {
     if (ppdmAnt !== null) answers.ppdm_pencapaian_antarabangsa = ppdmAnt;
     if (ppdmNeg !== null || ppdmKeb !== null || ppdmAnt !== null) {
         answeredCount += 1;
+        manualAnsweredCount += 1;
     }
     const skorPencapaianPpdm = resolveHighestTierScore(ppdmNeg, ppdmKeb, ppdmAnt);
 
@@ -899,6 +1027,7 @@ window.calculateScore = function(isSilentInit = false) {
     if (bukanPpdmStatus) {
         answers.bukan_ppdm_status = bukanPpdmStatus;
         answeredCount += 1;
+        manualAnsweredCount += 1;
         if (bukanPpdmStatus === 'ADA') {
             const bukanNeg = getIntInputValue('bukan_ppdm_negeri');
             const bukanKeb = getIntInputValue('bukan_ppdm_kebangsaan');
@@ -915,6 +1044,7 @@ window.calculateScore = function(isSilentInit = false) {
     if (dcsChoice) {
         answers.dcs_tahun_sebelum = dcsChoice;
         answeredCount += 1;
+        manualAnsweredCount += 1;
         const foundDcs = DCS_OPTIONS.find((o) => o.value === dcsChoice);
         skorDcs = foundDcs ? foundDcs.score : 0;
     }
@@ -934,6 +1064,7 @@ window.calculateScore = function(isSilentInit = false) {
     if (lamanChoice) {
         answers.laman_rasmi_sekolah = lamanChoice;
         answeredCount += 1;
+        manualAnsweredCount += 1;
         const foundLaman = LAMAN_RASMI_OPTIONS.find((o) => o.value === lamanChoice);
         skorLaman = foundLaman ? foundLaman.score : 0;
     }
@@ -943,6 +1074,7 @@ window.calculateScore = function(isSilentInit = false) {
     if (inovasiChoice) {
         answers.inovasi_digital_pendidikan = inovasiChoice;
         answeredCount += 1;
+        manualAnsweredCount += 1;
         const foundInovasi = INOVASI_DIGITAL_OPTIONS.find((o) => o.value === inovasiChoice);
         skorInovasi = foundInovasi ? foundInovasi.score : 0;
     }
@@ -952,6 +1084,7 @@ window.calculateScore = function(isSilentInit = false) {
     if (anugerahChoice) {
         answers.anugerah_bstp_sstp = anugerahChoice;
         answeredCount += 1;
+        manualAnsweredCount += 1;
         if (anugerahChoice === 'ADA') skorAnugerah = 3;
     }
 
@@ -1015,6 +1148,7 @@ window.calculateScore = function(isSilentInit = false) {
         dimensionScores,
         answers,
         answeredCount,
+        manualAnsweredCount,
         totalCriteria
     };
 
@@ -1069,6 +1203,7 @@ async function triggerAutoSave(calcResult) {
         },
         jawapan: calcResult.answers,
         pensijilan_guru: latestGuruCertStats,
+        libat_urus_delima: latestLibatUrusCriteria,
         skor_maksimum: COMPONENT_MAX_SCORES.total
     };
 
@@ -1152,7 +1287,7 @@ window.switchTab = function(tabId, navElement) {
     
     clearTimeout(autoSaveTimeout);
     const currentCalc = calculateScore(true);
-    if (currentCalc.answeredCount > 0 || hasCurrentYearRecord) {
+    if (currentCalc.manualAnsweredCount > 0 || hasCurrentYearRecord) {
         triggerAutoSave(currentCalc);
     }
 }
@@ -1172,6 +1307,14 @@ function buildReviewRows(answers) {
             title: `Admin DELIMa — ${item.label}`,
             status: answers[item.key] || 'BELUM DIISI'
         });
+    });
+
+    const luStatus = latestLibatUrusCriteria.statusLabel || 'TIADA';
+    const luTargetYear = latestLibatUrusCriteria.targetYear || (getCurrentPenataranYear() - 1);
+    const luCount = Number(latestLibatUrusCriteria.count) || 0;
+    rows.push({
+        title: `Admin DELIMa — Laporan Libat Urus DELIMa (Tahun ${luTargetYear})`,
+        status: `${luStatus} (${luCount} laporan | Markah ${latestLibatUrusCriteria.score}/${LIBAT_URUS_MAX_SCORE})`
     });
 
     rows.push({
@@ -1363,7 +1506,7 @@ window.generatePDF = function() {
 window.submitForm = async function() {
     const activeYear = getCurrentPenataranYear();
     const calc = calculateScore(true);
-    if (calc.answeredCount === 0 && !hasCurrentYearRecord) {
+    if (calc.manualAnsweredCount === 0 && !hasCurrentYearRecord) {
         Swal.fire({
             title: 'Borang Tahun Baharu Belum Diisi',
             text: `Rekod Penataran telah ditetapkan semula bagi tahun ${activeYear}. Sila lengkapkan sekurang-kurangnya satu kriteria situasi semasa sebelum menghantar.`,
@@ -1382,7 +1525,7 @@ window.submitForm = async function() {
             icon: 'info',
             confirmButtonText: 'Kembali Ke Portal',
             confirmButtonColor: '#2563eb'
-        }).then(() => window.location.href = '../../user.html');
+        }).then(() => window.location.href = '/user.html');
         return;
     }
 
@@ -1392,7 +1535,7 @@ window.submitForm = async function() {
         text: 'Kesemua data penataran sekolah digital anda telah berjaya direkodkan sepenuhnya.',
         confirmButtonColor: '#059669',
         confirmButtonText: 'Tutup'
-    }).then(() => window.location.href = '../../user.html');
+    }).then(() => window.location.href = '/user.html');
 }
 
 function toggleLoadingLocal(show) {

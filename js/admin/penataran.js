@@ -1,15 +1,16 @@
-import { envReady } from "../config/config.js";
-import { APP_CONFIG } from "../config/app.config.js";
-import { initDatabaseClient } from "../core/db.js";
-import { RealtimeManager } from "../core/realtime.js";
+import { envReady } from "/js/config/config.js";
+import { APP_CONFIG } from "/js/config/app.config.js";
+import { initDatabaseClient } from "/js/core/db.js";
+import { RealtimeManager } from "/js/core/realtime.js";
 import {
   PenataranService,
   PENATARAN_SCHEMA_VERSION,
+  LIBAT_URUS_MAX_SCORE,
   TARGET_GURU_CERTIFICATES,
   getCurrentPenataranYear
-} from "../services/penataran.service.js?v=2026.9";
-import { toggleLoading } from "../core/helpers.js";
-import { createScrollPager } from "../core/scroll-pager.js";
+} from "/js/services/penataran.service.js";
+import { toggleLoading } from "/js/core/helpers.js";
+import { createScrollPager } from "/js/core/scroll-pager.js";
 
 let lastKnownCurrentYear = getCurrentPenataranYear();
 let masterPenataranList = [];
@@ -22,6 +23,7 @@ let purataSemasa = 0;
 let realtimeSubscribed = false;
 let deleteBusy = false;
 let detailSpiderChart = null;
+let libatUrusMapsByYear = {};
 
 function clearElement(el) {
   if (!el) {
@@ -79,6 +81,113 @@ function renderTbodyStatus(tbody, iconClass, text, rowClass) {
   tbody.appendChild(tr);
 }
 
+function formatPenarafanFromPercent(percentValue) {
+  const pct = Number(percentValue) || 0;
+  if (pct >= 90) {
+    return "5 Bintang (Cemerlang)";
+  }
+  if (pct >= 80) {
+    return "4 Bintang (Baik)";
+  }
+  if (pct >= 60) {
+    return "3 Bintang (Harapan)";
+  }
+  if (pct >= 40) {
+    return "2 Bintang (Sederhana)";
+  }
+  return "1 Bintang (Lemah)";
+}
+
+function resolveLibatUrusInfo(item) {
+  const safeItem = item && typeof item === "object" ? item : {};
+  const yr = Number(safeItem.tahun) || getCurrentPenataranYear();
+  const targetYear = yr - 1;
+  const kod = String(safeItem.kod_sekolah || "").trim().toUpperCase();
+  const dimensi =
+    safeItem.skor_dimensi && typeof safeItem.skor_dimensi === "object"
+      ? safeItem.skor_dimensi
+      : {};
+  const saved =
+    dimensi.libat_urus_delima && typeof dimensi.libat_urus_delima === "object"
+      ? dimensi.libat_urus_delima
+      : null;
+
+  const yearMap = libatUrusMapsByYear[yr];
+  if (yearMap && typeof yearMap === "object") {
+    const live = yearMap[kod];
+    const hasReport = Boolean(live && live.hasReport);
+    const count = hasReport ? Math.max(1, parseInt(live.count, 10) || 1) : 0;
+    return {
+      kod_sekolah: kod,
+      assessmentYear: yr,
+      targetYear,
+      hasReport,
+      count,
+      statusLabel: hasReport ? "ADA" : "TIADA",
+      score: hasReport ? LIBAT_URUS_MAX_SCORE : 0
+    };
+  }
+
+  if (saved) {
+    const count = Math.max(0, parseInt(saved.count, 10) || 0);
+    const hasReport =
+      Boolean(saved.hasReport) || count > 0 || Number(saved.score) > 0;
+    return {
+      kod_sekolah: kod,
+      assessmentYear: yr,
+      targetYear: Number(saved.targetYear) || targetYear,
+      hasReport,
+      count: hasReport ? Math.max(1, count) : 0,
+      statusLabel: hasReport ? "ADA" : "TIADA",
+      score: hasReport ? LIBAT_URUS_MAX_SCORE : 0
+    };
+  }
+
+  return {
+    kod_sekolah: kod,
+    assessmentYear: yr,
+    targetYear,
+    hasReport: false,
+    count: 0,
+    statusLabel: "TIADA",
+    score: 0
+  };
+}
+
+function computeEffectivePenataranMetrics(item) {
+  const safeItem = item && typeof item === "object" ? item : {};
+  const dimensi =
+    safeItem.skor_dimensi && typeof safeItem.skor_dimensi === "object"
+      ? safeItem.skor_dimensi
+      : {};
+  const luInfo = resolveLibatUrusInfo(safeItem);
+  const savedLuScore = dimensi.libat_urus_delima
+    ? Number(dimensi.libat_urus_delima.score) || 0
+    : 0;
+  const savedMax = Number(dimensi.skor_maksimum) || 54;
+  const rawScore = Number(safeItem.jumlah_skor) || 0;
+  const effectiveMax = 57;
+  const effectiveScore = Math.max(0, rawScore - savedLuScore + luInfo.score);
+  const isUnchanged = savedMax === effectiveMax && savedLuScore === luInfo.score;
+  const pctNum = (effectiveScore / effectiveMax) * 100;
+  const effectivePercent = isUnchanged
+    ? (safeItem.peratus ?? `${pctNum.toFixed(2)}%`)
+    : `${pctNum.toFixed(2)}%`;
+  const effectivePenarafan = isUnchanged
+    ? (safeItem.penarafan || formatPenarafanFromPercent(pctNum))
+    : (rawScore > 0 || luInfo.score > 0
+        ? formatPenarafanFromPercent(pctNum)
+        : (safeItem.penarafan || "1 Bintang (Lemah)"));
+
+  return {
+    _libatUrus: luInfo,
+    _effectiveScore: effectiveScore,
+    _effectiveMax: effectiveMax,
+    _effectivePercent: effectivePercent,
+    _effectivePenarafan: effectivePenarafan
+  };
+}
+
 function mapAndScopePenataranData(rawList) {
   const list = Array.isArray(rawList) ? rawList : [];
   let mapped = list.map((d) => {
@@ -89,7 +198,8 @@ function mapAndScopePenataranData(rawList) {
       (s && s.daerah) ||
       (APP_CONFIG.PPD_MAPPING && APP_CONFIG.PPD_MAPPING[d.kod_sekolah]) ||
       "TIADA REKOD";
-    return { ...d, daerah: mappedDaerah };
+    const metrics = computeEffectivePenataranMetrics(d);
+    return { ...d, daerah: mappedDaerah, ...metrics };
   });
 
   const userRole = localStorage.getItem(APP_CONFIG.SESSION.USER_ROLE);
@@ -115,6 +225,36 @@ function syncActiveYearRollover() {
   return currentYear;
 }
 
+async function syncLibatUrusMapsForData(rawList, fallbackYear) {
+  const years = [
+    ...new Set(
+      (Array.isArray(rawList) ? rawList : [])
+        .map((r) => Number(r && r.tahun))
+        .filter((y) => !Number.isNaN(y) && y >= 2020)
+    )
+  ];
+  if (years.length === 0) {
+    years.push(Number(fallbackYear) || getCurrentPenataranYear());
+  }
+
+  const entries = await Promise.all(
+    years.map(async (yr) => {
+      try {
+        const res = await PenataranService.getLibatUrusCriteriaMap(yr);
+        return [yr, res && res.bySchool ? res.bySchool : {}];
+      } catch {
+        return [yr, null];
+      }
+    })
+  );
+
+  entries.forEach(([yr, mapObj]) => {
+    if (mapObj !== null) {
+      libatUrusMapsByYear[yr] = mapObj;
+    }
+  });
+}
+
 async function silentRefreshPenataran() {
   if (!document.getElementById("tbodyAdminPenataran")) {
     return;
@@ -127,6 +267,10 @@ async function silentRefreshPenataran() {
       PenataranService.getAll(activeTahunPenataran),
       PenataranService.getAvailableYears()
     ]);
+    await syncLibatUrusMapsForData(
+      dataRaw,
+      activeTahunPenataran === "ALL" ? nowYear : activeTahunPenataran
+    );
     availableTahunPenataran =
       Array.isArray(yearsList) && yearsList.length > 0 ? yearsList : [nowYear];
     const userRole = localStorage.getItem(APP_CONFIG.SESSION.USER_ROLE);
@@ -142,19 +286,34 @@ function ensureRealtimeSync() {
   }
   realtimeSubscribed = true;
 
-  RealtimeManager.subscribeTable({
-    key: "admin_penataran_digital",
-    table: "smpid_penataran_digital",
-    primaryKey: "id",
-    cacheStore: "query_cache",
-    cachePrefix: "penataran",
-    onChange: async () => {
-      await silentRefreshPenataran();
-    },
-    onSync: async () => {
-      await silentRefreshPenataran();
-    }
-  }).catch(() => {
+  Promise.all([
+    RealtimeManager.subscribeTable({
+      key: "admin_penataran_digital",
+      table: "smpid_penataran_digital",
+      primaryKey: "id",
+      cacheStore: "query_cache",
+      cachePrefix: "penataran",
+      onChange: async () => {
+        await silentRefreshPenataran();
+      },
+      onSync: async () => {
+        await silentRefreshPenataran();
+      }
+    }),
+    RealtimeManager.subscribeTable({
+      key: "admin_penataran_libat_urus",
+      table: "smpid_libat_urus",
+      primaryKey: "id",
+      cacheStore: "query_cache",
+      cachePrefix: "lu_penataran",
+      onChange: async () => {
+        await silentRefreshPenataran();
+      },
+      onSync: async () => {
+        await silentRefreshPenataran();
+      }
+    })
+  ]).catch(() => {
     realtimeSubscribed = false;
   });
 }
@@ -181,6 +340,10 @@ window.muatSenaraiPenataran = async function () {
       PenataranService.getAll(activeTahunPenataran),
       PenataranService.getAvailableYears()
     ]);
+    await syncLibatUrusMapsForData(
+      dataRaw,
+      activeTahunPenataran === "ALL" ? nowYear : activeTahunPenataran
+    );
     availableTahunPenataran =
       Array.isArray(yearsList) && yearsList.length > 0 ? yearsList : [nowYear];
     const userRole = localStorage.getItem(APP_CONFIG.SESSION.USER_ROLE);
@@ -334,8 +497,8 @@ window.applyFilterPenataran = function () {
   kemaskiniKPI(baseData);
 
   filteredPenataranList = baseData.filter((item) => {
-    const penarafanStr = String(item.penarafan || "");
-    const skorNum = Number(item.jumlah_skor) || 0;
+    const penarafanStr = String(item._effectivePenarafan || item.penarafan || "");
+    const skorNum = Number(item._effectiveScore ?? item.jumlah_skor) || 0;
 
     let cardMatch = true;
     if (activePenataranFilter === "5STAR") {
@@ -360,7 +523,10 @@ window.applyFilterPenataran = function () {
 function kemaskiniKPI(data) {
   purataSemasa = 0;
   if (data.length > 0) {
-    const sum = data.reduce((acc, curr) => acc + (Number(curr.jumlah_skor) || 0), 0);
+    const sum = data.reduce(
+      (acc, curr) => acc + (Number(curr._effectiveScore ?? curr.jumlah_skor) || 0),
+      0
+    );
     purataSemasa = Math.round(sum / data.length);
   }
 
@@ -373,7 +539,9 @@ function kemaskiniKPI(data) {
   }
 
   if (cemEl) {
-    const cemerlang = data.filter((i) => String(i.penarafan || "").includes("5 Bintang")).length;
+    const cemerlang = data.filter((i) =>
+      String(i._effectivePenarafan || i.penarafan || "").includes("5 Bintang")
+    ).length;
     cemEl.textContent = String(cemerlang);
   }
 
@@ -417,7 +585,7 @@ function renderJadualPenataran() {
             : "PEJABAT PENDIDIKAN DAERAH";
       }
 
-    const penarafanText = String(item.penarafan || "");
+    const penarafanText = String(item._effectivePenarafan || item.penarafan || "");
     let starColor = "text-red-500";
     let bgStyle = "bg-red-50 border-red-200 text-red-700";
 
@@ -486,24 +654,36 @@ function renderJadualPenataran() {
     dateSpan.appendChild(createIcon("far fa-clock mr-1"));
     dateSpan.appendChild(document.createTextNode(` Diserah: ${dateStr}`));
 
+    const luInfo = item._libatUrus || resolveLibatUrusInfo(item);
+    const luSpan = document.createElement("span");
+    luSpan.className = luInfo.hasReport
+      ? "text-[9px] font-black px-2 py-0.5 rounded border border-emerald-200 bg-emerald-50 text-emerald-700 uppercase"
+      : "text-[9px] font-bold px-2 py-0.5 rounded border border-slate-200 bg-slate-100 text-slate-500 uppercase";
+    luSpan.textContent = `LIBAT URUS ${luInfo.targetYear}: ${luInfo.statusLabel} (${luInfo.score}/${LIBAT_URUS_MAX_SCORE})`;
+
     metaRow.appendChild(tahunSpan);
     metaRow.appendChild(daerahSpan);
+    metaRow.appendChild(luSpan);
     metaRow.appendChild(dateSpan);
     tdSchool.appendChild(schoolDiv);
     tdSchool.appendChild(metaRow);
 
-    const dimensiObj = item.skor_dimensi || {};
-    const skorMaksimum = Number(dimensiObj.skor_maksimum) || 54;
+    const skorMaksimum = Number(item._effectiveMax) || 57;
+    const skorSemasa = Number(item._effectiveScore ?? item.jumlah_skor) || 0;
 
     const tdSkor = document.createElement("td");
     tdSkor.className =
       "px-6 py-5 text-center bg-sky-50/20 align-middle font-black text-sky-700 text-base whitespace-nowrap";
-    tdSkor.textContent = `${item.jumlah_skor ?? 0} / ${skorMaksimum}`;
+    tdSkor.textContent = `${skorSemasa} / ${skorMaksimum}`;
 
     const tdPeratus = document.createElement("td");
     tdPeratus.className =
       "px-6 py-5 text-center bg-sky-50/20 align-middle font-bold text-slate-600";
-    tdPeratus.textContent = item.peratus !== null && item.peratus !== undefined ? String(item.peratus) : "-";
+    const displayPeratus = item._effectivePercent ?? item.peratus;
+    tdPeratus.textContent =
+      displayPeratus !== null && displayPeratus !== undefined
+        ? String(displayPeratus)
+        : "-";
 
     const tdStar = document.createElement("td");
     tdStar.className = "px-6 py-4 text-center align-middle";
@@ -637,8 +817,9 @@ function resolveCertMethod3Summary(certStats) {
   };
 }
 
-function buildDetailItemList(jawapan, certStats) {
+function buildDetailItemList(jawapan, certStats, libatUrusInfo) {
   const certSummary = resolveCertMethod3Summary(certStats);
+  const safeLu = libatUrusInfo || resolveLibatUrusInfo({});
   const dcsMap = {
     BEGINNER_NOVICE: "Beginner Novice",
     INTERMEDIATE_ADVANCED: "Intermediate Advanced",
@@ -669,6 +850,10 @@ function buildDetailItemList(jawapan, certStats) {
     ["Admin DELIMa — Carta Organisasi", jawapan.delima_carta || "-"],
     ["Admin DELIMa — Perancangan Tahunan", jawapan.delima_perancangan || "-"],
     ["Admin DELIMa — MyPortfolio", jawapan.delima_myportfolio || "-"],
+    [
+      `Admin DELIMa — Laporan Libat Urus DELIMa (Tahun ${safeLu.targetYear})`,
+      `${safeLu.statusLabel} (${safeLu.count} laporan | Markah ${safeLu.score}/${LIBAT_URUS_MAX_SCORE})`
+    ],
     [
       "PPDM — Bilangan Penyertaan Tahun Sebelum",
       jawapan.ppdm_bil_penyertaan !== undefined ? String(jawapan.ppdm_bil_penyertaan) : "-"
@@ -710,12 +895,16 @@ function buildDetailItemList(jawapan, certStats) {
   return items;
 }
 
-function extractComponentBreakdown(dimensi) {
+function extractComponentBreakdown(dimensi, item = null) {
   const safeDimensi = dimensi && typeof dimensi === "object" ? dimensi : {};
   const komponen = safeDimensi.komponen || {};
   const jawapan = safeDimensi.jawapan || {};
   const certStats = safeDimensi.pensijilan_guru || {};
   const isSeparated = Boolean(komponen.dcs || komponen.pensijilan);
+  const luInfo =
+    item && item._libatUrus
+      ? item._libatUrus
+      : resolveLibatUrusInfo(item || { skor_dimensi: safeDimensi });
 
   const dcsScoreMap = {
     BEGINNER_NOVICE: 1,
@@ -729,8 +918,13 @@ function extractComponentBreakdown(dimensi) {
   const skorIct = komponen.penyelaras_ict ? (Number(komponen.penyelaras_ict.skor) || 0) : 0;
   const maxIct = komponen.penyelaras_ict && komponen.penyelaras_ict.maksimum ? Number(komponen.penyelaras_ict.maksimum) : 15;
 
-  const skorDelima = komponen.admin_delima ? (Number(komponen.admin_delima.skor) || 0) : 0;
-  const maxDelima = komponen.admin_delima && komponen.admin_delima.maksimum ? Number(komponen.admin_delima.maksimum) : 15;
+  const rawDelimaSkor = komponen.admin_delima ? (Number(komponen.admin_delima.skor) || 0) : 0;
+  const savedLuScore = safeDimensi.libat_urus_delima
+    ? Number(safeDimensi.libat_urus_delima.score) || 0
+    : 0;
+  const baseDelimaSkor = Math.max(0, rawDelimaSkor - savedLuScore);
+  const skorDelima = baseDelimaSkor + luInfo.score;
+  const maxDelima = 18;
 
   const skorDcs = komponen.dcs ? (Number(komponen.dcs.skor) || 0) : legacyDcsScore;
   const maxDcs = komponen.dcs && komponen.dcs.maksimum ? Number(komponen.dcs.maksimum) : 3;
@@ -913,11 +1107,14 @@ window.paparButiranPenataran = function (kod, recordId = null) {
   }
 
   const dimensi = item.skor_dimensi || {};
-  const breakdown = extractComponentBreakdown(dimensi);
+  const luInfo = item._libatUrus || resolveLibatUrusInfo(item);
+  const breakdown = extractComponentBreakdown(dimensi, item);
   const jawapan = dimensi.jawapan || {};
   const certStats = dimensi.pensijilan_guru || {};
-  const skorMaksimum = Number(dimensi.skor_maksimum) || 54;
-  const starMeta = getPenarafanVisualMeta(item.penarafan);
+  const skorMaksimum = Number(item._effectiveMax) || 57;
+  const skorSemasa = Number(item._effectiveScore ?? item.jumlah_skor) || 0;
+  const displayPeratus = item._effectivePercent ?? item.peratus ?? "0%";
+  const starMeta = getPenarafanVisualMeta(item._effectivePenarafan || item.penarafan);
 
   const wrapper = document.createElement("div");
   wrapper.className = "text-left space-y-4 max-h-[72vh] overflow-y-auto pr-1";
@@ -950,7 +1147,7 @@ window.paparButiranPenataran = function (kod, recordId = null) {
 
   const totalScoreDisplay = document.createElement("div");
   totalScoreDisplay.className = "mt-3 text-2xl font-black text-sky-700";
-  totalScoreDisplay.textContent = `${item.jumlah_skor ?? 0} / ${skorMaksimum} (${item.peratus || "0%"})`;
+  totalScoreDisplay.textContent = `${skorSemasa} / ${skorMaksimum} (${displayPeratus})`;
   starCard.appendChild(totalScoreDisplay);
 
   const subMeta = document.createElement("div");
@@ -1041,7 +1238,7 @@ window.paparButiranPenataran = function (kod, recordId = null) {
 
   const tbody = document.createElement("tbody");
   tbody.className = "divide-y divide-slate-100";
-  buildDetailItemList(jawapan, certStats).forEach(([title, answer]) => {
+  buildDetailItemList(jawapan, certStats, luInfo).forEach(([title, answer]) => {
     const tr = document.createElement("tr");
     const td1 = document.createElement("td");
     td1.className = "px-3 py-2 font-semibold text-slate-700";
@@ -1286,7 +1483,7 @@ window.eksportPenataranCSV = function () {
   }
 
   let csvContent =
-    `BIL,TAHUN,KOD SEKOLAH,NAMA SEKOLAH,DAERAH,BIL GURU,BIL MURID,TARIKH SERAHAN,SKOR PENYELARAS ICT (MAX 15),SKOR ADMIN DELIMA (MAX 15),SKOR PPDM (MAX 9),SKOR DCS (MAX 3),SKOR PROGRAM PENSIJILAN (MAX 3),SKOR KEISTIMEWAAN SEKOLAH (MAX 9),JUMLAH MATA PENSIJILAN,PERATUS MATA PENSIJILAN (%),JUMLAH SKOR (MAX 54),PERATUS,PENARAFAN BINTANG,${TARGET_GURU_CERTIFICATES.map((c) => `"${c}"`).join(",")}\n`;
+    `BIL,TAHUN,KOD SEKOLAH,NAMA SEKOLAH,DAERAH,BIL GURU,BIL MURID,TARIKH SERAHAN,SKOR PENYELARAS ICT (MAX 15),SKOR ADMIN DELIMA (MAX 18),STATUS LIBAT URUS DELIMA (TAHUN SEBELUM),BIL LAPORAN LIBAT URUS,SKOR LIBAT URUS DELIMA (MAX 3),SKOR PPDM (MAX 9),SKOR DCS (MAX 3),SKOR PROGRAM PENSIJILAN (MAX 3),SKOR KEISTIMEWAAN SEKOLAH (MAX 9),JUMLAH MATA PENSIJILAN,PERATUS MATA PENSIJILAN (%),JUMLAH SKOR (MAX 57),PERATUS,PENARAFAN BINTANG,${TARGET_GURU_CERTIFICATES.map((c) => `"${c}"`).join(",")}\n`;
 
   const senaraiKodPPD = APP_CONFIG.PPD_MAPPING
     ? Object.keys(APP_CONFIG.PPD_MAPPING)
@@ -1304,7 +1501,11 @@ window.eksportPenataranCSV = function () {
     const cleanNama = `"${String(displayNama).replace(/"/g, '""')}"`;
     const tarikh = s.updated_at ? new Date(s.updated_at).toLocaleDateString("ms-MY") : "-";
     const dimensi = s.skor_dimensi || {};
-    const breakdown = extractComponentBreakdown(dimensi);
+    const luInfo = s._libatUrus || resolveLibatUrusInfo(s);
+    const breakdown = extractComponentBreakdown(dimensi, s);
+    const effectiveSkor = Number(s._effectiveScore ?? s.jumlah_skor) || 0;
+    const effectivePeratus = s._effectivePercent ?? s.peratus ?? 0;
+    const effectivePenarafan = String(s._effectivePenarafan || s.penarafan || "").replace(/,/g, "");
     const certStats = dimensi.pensijilan_guru || {};
     const certSummary = resolveCertMethod3Summary(certStats);
     const certPointsDisplay = certSummary.blocked
@@ -1332,15 +1533,18 @@ window.eksportPenataranCSV = function () {
       tarikh,
       breakdown.skorIct,
       breakdown.skorDelima,
+      luInfo.statusLabel,
+      luInfo.count,
+      luInfo.score,
       breakdown.skorPpdm,
       breakdown.skorDcs,
       breakdown.skorPensijilan,
       breakdown.skorKeistimewaan,
       `"${String(certPointsDisplay).replace(/"/g, '""')}"`,
       `"${String(certPointsPctDisplay).replace(/"/g, '""')}"`,
-      s.jumlah_skor ?? 0,
-      s.peratus ?? 0,
-      String(s.penarafan || "").replace(/,/g, ""),
+      effectiveSkor,
+      effectivePeratus,
+      effectivePenarafan,
       ...certCounts
     ];
     csvContent += row.join(",") + "\n";
