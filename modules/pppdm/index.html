@@ -9,6 +9,7 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" onerror="this.onerror=null; this.src='https://unpkg.com/@supabase/supabase-js@2';"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
     <script type="module" src="/js/config/config.js?v=2026.6"></script>
@@ -55,6 +56,26 @@
                 <button onclick="switchTab('program')" id="btn-program" class="tab-btn flex-1 py-2.5 text-xs md:text-sm font-bold rounded-lg text-center">
                     <i class="fas fa-list-ol me-1 md:me-2"></i> Program
                 </button>
+            </div>
+
+            <div id="adminPppdmToolbar" class="hidden bg-indigo-950 text-white rounded-2xl p-4 mb-6 shadow-lg border border-indigo-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-10 h-10 rounded-xl bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 flex items-center justify-center shrink-0">
+                        <i class="fas fa-user-shield text-lg"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <span class="text-[10px] font-black uppercase tracking-widest text-indigo-300 block">Mod Pentadbir PPPDM</span>
+                        <p class="text-xs font-semibold text-slate-200 truncate">Pengurusan Pertandingan &amp; Penyertaan Tahun <span id="lblAdminPppdmYear" class="font-black text-amber-300">2026</span></p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 w-full md:w-auto">
+                    <button type="button" onclick="openModalPppdmProgram()" class="flex-1 md:flex-none min-h-[44px] px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition flex items-center justify-center gap-2 shadow-sm border border-indigo-400/30">
+                        <i class="fas fa-trophy"></i> Pertandingan Baharu
+                    </button>
+                    <button type="button" onclick="openModalPppdmPenyertaan()" class="flex-1 md:flex-none min-h-[44px] px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition flex items-center justify-center gap-2 shadow-sm border border-emerald-400/30">
+                        <i class="fas fa-users-cog"></i> Penyertaan Pukal
+                    </button>
+                </div>
             </div>
 
             <!-- VIEW 1: ANALISA -->
@@ -302,10 +323,181 @@
                 </div>
             </div>
 
+            <div id="modalPppdmProgram" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 backdrop-blur-sm p-4">
+                <div class="bg-white w-full max-w-2xl rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]">
+                    <div class="bg-indigo-700 px-6 py-4 flex items-center justify-between text-white shrink-0">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <i class="fas fa-trophy text-amber-300"></i>
+                            <h3 class="font-bold text-sm uppercase tracking-wider truncate">Daftar &amp; Urus Pertandingan PPPDM</h3>
+                        </div>
+                        <button type="button" onclick="closeModalPppdmProgram()" class="min-w-[44px] min-h-[44px] rounded-xl hover:bg-indigo-600 flex items-center justify-center text-white text-xl transition">&times;</button>
+                    </div>
+                    <div class="p-6 overflow-y-auto custom-scrollbar space-y-6">
+                        <form id="formPppdmProgram" onsubmit="event.preventDefault(); simpanProgramPppdm();" class="space-y-4 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label for="inputKodProgramPppdm" class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Kod Program (Unik)</label>
+                                    <input type="text" id="inputKodProgramPppdm" placeholder="CONTOH: PROG_2026_01" oninput="this.value = this.value.toUpperCase().replace(/\s+/g, '_')" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono font-bold uppercase focus:border-indigo-500 outline-none bg-white" required>
+                                </div>
+                                <div>
+                                    <label for="inputKategoriProgramPppdm" class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Kategori</label>
+                                    <select id="inputKategoriProgramPppdm" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold uppercase focus:border-indigo-500 outline-none bg-white">
+                                        <option value="DIGITAL">DIGITAL</option>
+                                        <option value="ROBOTIK">ROBOTIK</option>
+                                        <option value="INOVASI">INOVASI</option>
+                                        <option value="AI">KECERDASAN BUATAN (AI)</option>
+                                        <option value="PENSIJILAN">PENSIJILAN</option>
+                                        <option value="LAIN-LAIN">LAIN-LAIN</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div>
+                                <label for="inputNamaProgramPppdm" class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Nama Pertandingan / Program</label>
+                                <input type="text" id="inputNamaProgramPppdm" placeholder="TAIP NAMA PENUH PERTANDINGAN..." oninput="this.value = this.value.toUpperCase()" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold uppercase focus:border-indigo-500 outline-none bg-white" required>
+                            </div>
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                                <label class="min-h-[44px] inline-flex items-center gap-2.5 cursor-pointer text-xs font-bold text-slate-700">
+                                    <input type="checkbox" id="inputStatusAktifProgramPppdm" checked class="w-4 h-4 accent-indigo-600 rounded">
+                                    <span>Status Program Aktif</span>
+                                </label>
+                                <button type="submit" id="btnSimpanProgramPppdm" class="min-h-[44px] px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black uppercase tracking-wider shadow-md transition flex items-center justify-center gap-2">
+                                    <i class="fas fa-plus-circle"></i> Simpan Pertandingan
+                                </button>
+                            </div>
+                        </form>
+
+                        <div>
+                            <div class="flex items-center justify-between mb-3">
+                                <h4 class="text-xs font-black text-slate-600 uppercase tracking-wider">Senarai Pertandingan Berdaftar</h4>
+                                <span id="countProgramBerdaftar" class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100">0 Program</span>
+                            </div>
+                            <div class="overflow-x-auto max-h-60 border border-slate-200 rounded-2xl">
+                                <table class="w-full text-xs text-left">
+                                    <thead class="bg-slate-100 text-[10px] font-black text-slate-500 uppercase sticky top-0">
+                                        <tr>
+                                            <th class="px-4 py-2.5">Kod</th>
+                                            <th class="px-4 py-2.5">Nama Pertandingan</th>
+                                            <th class="px-4 py-2.5 text-center">Kategori</th>
+                                            <th class="px-4 py-2.5 text-center">Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tbodySenaraiProgramAdmin" class="divide-y divide-slate-100 bg-white"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="modalPppdmPenyertaan" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 backdrop-blur-sm p-4">
+                <div class="bg-white w-full max-w-4xl rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92dvh]">
+                    <div class="bg-emerald-700 px-6 py-4 flex items-center justify-between text-white shrink-0">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <i class="fas fa-users-cog text-amber-300"></i>
+                            <h3 class="font-bold text-sm uppercase tracking-wider truncate">Input Penyertaan Tahun Semasa Secara Pukal</h3>
+                        </div>
+                        <button type="button" onclick="closeModalPppdmPenyertaan()" class="min-w-[44px] min-h-[44px] rounded-xl hover:bg-emerald-600 flex items-center justify-center text-white text-xl transition">&times;</button>
+                    </div>
+
+                    <div class="p-6 overflow-y-auto custom-scrollbar space-y-5">
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                            <div>
+                                <label for="selectTahunPenyertaanPppdm" class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Tahun Penyertaan</label>
+                                <select id="selectTahunPenyertaanPppdm" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-black bg-white outline-none focus:border-emerald-500"></select>
+                            </div>
+                            <div class="md:col-span-2">
+                                <label for="selectProgramPenyertaanPppdm" class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Pertandingan / Program</label>
+                                <select id="selectProgramPenyertaanPppdm" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white outline-none focus:border-emerald-500">
+                                    <option value="">-- PILIH PERTANDINGAN --</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="flex bg-slate-100 p-1 rounded-xl border border-slate-200">
+                            <button type="button" id="btnModePppdmChecklist" onclick="switchPppdmBulkMode('checklist')" class="flex-1 min-h-[44px] px-4 py-2 rounded-lg text-xs font-black bg-white text-emerald-700 shadow-sm transition">
+                                <i class="fas fa-check-square mr-1.5"></i> Pilih Banyak Sekolah
+                            </button>
+                            <button type="button" id="btnModePppdmCsv" onclick="switchPppdmBulkMode('csv')" class="flex-1 min-h-[44px] px-4 py-2 rounded-lg text-xs font-bold text-slate-500 hover:text-emerald-700 transition">
+                                <i class="fas fa-file-csv mr-1.5"></i> Muat Naik CSV Pukal
+                            </button>
+                        </div>
+
+                        <div id="panelPppdmBulkChecklist" class="space-y-4">
+                            <div class="flex flex-col sm:flex-row gap-2">
+                                <div class="relative flex-1">
+                                    <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                                    <input type="text" id="searchSekolahBulkPppdm" oninput="renderBulkSchoolChecklist()" placeholder="Cari kod atau nama sekolah..." class="w-full min-h-[44px] pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold outline-none focus:border-emerald-500">
+                                </div>
+                                <select id="filterJenisBulkPppdm" onchange="renderBulkSchoolChecklist()" class="min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white outline-none focus:border-emerald-500">
+                                    <option value="ALL">SEMUA JENIS (SR &amp; SM)</option>
+                                    <option value="SR">SEKOLAH RENDAH (SR)</option>
+                                    <option value="SM">SEKOLAH MENENGAH (SM)</option>
+                                </select>
+                                <button type="button" onclick="toggleSelectVisibleBulkSchools()" class="min-h-[44px] px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold transition whitespace-nowrap">
+                                    Tandakan Semua Paparan
+                                </button>
+                            </div>
+
+                            <div class="flex items-center justify-between text-xs px-1">
+                                <span class="text-slate-500 font-medium">Tandakan sekolah yang menyertai pertandingan ini:</span>
+                                <span class="font-black text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200"><span id="countSelectedBulkSchools">0</span> Sekolah Dipilih</span>
+                            </div>
+
+                            <div id="bulkSchoolChecklistGrid" class="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-64 overflow-y-auto p-3 bg-slate-50 rounded-2xl border border-slate-200 custom-scrollbar"></div>
+
+                            <div class="flex justify-end pt-2">
+                                <button type="button" id="btnSimpanBulkChecklist" onclick="simpanPenyertaanChecklistPukal()" class="min-h-[44px] px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black uppercase tracking-wider shadow-lg transition flex items-center gap-2">
+                                    <i class="fas fa-save"></i> Simpan Penyertaan Terpilih
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="panelPppdmBulkCsv" class="hidden space-y-4">
+                            <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                                <div class="text-xs text-emerald-800 space-y-1">
+                                    <p class="font-black uppercase tracking-wider">Format Templat CSV Pukal</p>
+                                    <p class="leading-relaxed">Lajur wajib: <span class="font-mono font-bold">kod_sekolah</span>. Lajur pilihan: <span class="font-mono font-bold">kod_program, tahun, penyertaan</span> (jika kosong, sistem guna Tahun &amp; Pertandingan yang dipilih di atas).</p>
+                                </div>
+                                <button type="button" onclick="muatTurunTemplatPppdmCSV()" class="min-h-[44px] px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition flex items-center gap-2 shrink-0">
+                                    <i class="fas fa-download"></i> Templat CSV
+                                </button>
+                            </div>
+
+                            <div>
+                                <input type="file" id="pppdmCsvFileInput" accept=".csv" onchange="pratontonCsvPenyertaanPppdm(this)" class="block w-full min-h-[44px] text-xs text-slate-600 file:mr-4 file:py-2.5 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-bold file:bg-emerald-600 file:text-white hover:file:bg-emerald-700 cursor-pointer bg-white border border-slate-300 rounded-full">
+                            </div>
+
+                            <div id="pppdmCsvPreviewWrapper" class="hidden space-y-3">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-bold text-slate-600">Pratonton Data CSV (<span id="countCsvValidRows">0</span> sah)</span>
+                                    <button type="button" id="btnSimpanBulkCsv" onclick="simpanPenyertaanCsvPukal()" class="min-h-[44px] px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black uppercase tracking-wider shadow-md transition flex items-center gap-2">
+                                        <i class="fas fa-cloud-upload-alt"></i> Import Semua Rekod Sah
+                                    </button>
+                                </div>
+                                <div class="overflow-x-auto max-h-56 border border-slate-200 rounded-2xl">
+                                    <table class="w-full text-xs text-left">
+                                        <thead class="bg-slate-100 text-[10px] font-black text-slate-500 uppercase sticky top-0">
+                                            <tr>
+                                                <th class="px-3 py-2">Kod Sekolah</th>
+                                                <th class="px-3 py-2">Nama Sekolah</th>
+                                                <th class="px-3 py-2">Program</th>
+                                                <th class="px-3 py-2 text-center">Tahun</th>
+                                                <th class="px-3 py-2 text-center">Status</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="tbodyPppdmCsvPreview" class="divide-y divide-slate-100 bg-white"></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
         </main>
     </div>
 
-    <script type="module" src="/modules/pppdm/script.js?v=2026.2"></script>
+    <script type="module" src="/modules/pppdm/script.js?v=2026.3"></script>
 
     <script>
         const referrer = document.referrer || '';
