@@ -334,23 +334,7 @@
                     </div>
                     <div class="p-6 overflow-y-auto custom-scrollbar space-y-6">
                         <form id="formPppdmProgram" onsubmit="event.preventDefault(); simpanProgramPppdm();" class="space-y-4 bg-slate-50 p-4 rounded-2xl border border-slate-200">
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <div>
-                                    <label for="inputKodProgramPppdm" class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Kod Program (Unik)</label>
-                                    <input type="text" id="inputKodProgramPppdm" placeholder="CONTOH: PROG_2026_01" oninput="this.value = this.value.toUpperCase().replace(/\s+/g, '_')" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono font-bold uppercase focus:border-indigo-500 outline-none bg-white" required>
-                                </div>
-                                <div>
-                                    <label for="inputKategoriProgramPppdm" class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Kategori</label>
-                                    <select id="inputKategoriProgramPppdm" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold uppercase focus:border-indigo-500 outline-none bg-white">
-                                        <option value="DIGITAL">DIGITAL</option>
-                                        <option value="ROBOTIK">ROBOTIK</option>
-                                        <option value="INOVASI">INOVASI</option>
-                                        <option value="AI">KECERDASAN BUATAN (AI)</option>
-                                        <option value="PENSIJILAN">PENSIJILAN</option>
-                                        <option value="LAIN-LAIN">LAIN-LAIN</option>
-                                    </select>
-                                </div>
-                            </div>
+                            
                             <div>
                                 <label for="inputNamaProgramPppdm" class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Nama Pertandingan / Program</label>
                                 <input type="text" id="inputNamaProgramPppdm" placeholder="TAIP NAMA PENUH PERTANDINGAN..." oninput="this.value = this.value.toUpperCase()" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold uppercase focus:border-indigo-500 outline-none bg-white" required>
@@ -375,9 +359,9 @@
                                 <table class="w-full text-xs text-left">
                                     <thead class="bg-slate-100 text-[10px] font-black text-slate-500 uppercase sticky top-0">
                                         <tr>
-                                            <th class="px-4 py-2.5">Kod</th>
+                                            
                                             <th class="px-4 py-2.5">Nama Pertandingan</th>
-                                            <th class="px-4 py-2.5 text-center">Kategori</th>
+                                            
                                             <th class="px-4 py-2.5 text-center">Status</th>
                                         </tr>
                                     </thead>
@@ -428,6 +412,9 @@
                                     <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
                                     <input type="text" id="searchSekolahBulkPppdm" oninput="renderBulkSchoolChecklist()" placeholder="Cari kod atau nama sekolah..." class="w-full min-h-[44px] pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold outline-none focus:border-emerald-500">
                                 </div>
+                                <select id="filterDaerahBulkPppdm" onchange="renderBulkSchoolChecklist()" class="hidden min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white outline-none focus:border-emerald-500">
+                                    <option value="ALL">SEMUA DAERAH</option>
+                                </select>
                                 <select id="filterJenisBulkPppdm" onchange="renderBulkSchoolChecklist()" class="min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white outline-none focus:border-emerald-500">
                                     <option value="ALL">SEMUA JENIS (SR &amp; SM)</option>
                                     <option value="SR">SEKOLAH RENDAH (SR)</option>
@@ -456,7 +443,7 @@
                             <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                                 <div class="text-xs text-emerald-800 space-y-1">
                                     <p class="font-black uppercase tracking-wider">Format Templat CSV Pukal</p>
-                                    <p class="leading-relaxed">Lajur wajib: <span class="font-mono font-bold">kod_sekolah</span>. Lajur pilihan: <span class="font-mono font-bold">kod_program, tahun, penyertaan</span> (jika kosong, sistem guna Tahun &amp; Pertandingan yang dipilih di atas).</p>
+                                    <p class="leading-relaxed">Lajur wajib: <span class="font-mono font-bold">kod_sekolah</span>. Lajur pilihan: <span class="font-mono font-bold">nama_program, tahun, penyertaan</span> (jika kosong, sistem guna Tahun &amp; Pertandingan yang dipilih di atas).</p>
                                 </div>
                                 <button type="button" onclick="muatTurunTemplatPppdmCSV()" class="min-h-[44px] px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition flex items-center gap-2 shrink-0">
                                     <i class="fas fa-download"></i> Templat CSV
@@ -497,7 +484,7 @@
         </main>
     </div>
 
-    <script type="module" src="/modules/pppdm/script.js?v=2026.3"></script>
+    <script type="module" src="/modules/pppdm/script.js?v=2026.4"></script>
 
     <script>
         const referrer = document.referrer || '';
