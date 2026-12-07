@@ -10,10 +10,13 @@ let currentFilteredList = [];
 let activeStatus = "ALL";
 let activeType = "ALL";
 let activeDaerah = "ALL";
+let activeSbFilter = "NONE";
 let searchTerm = "";
 let reminderQueue = [];
 let qIndex = 0;
 let realtimeSubscribed = false;
+let sbEventsBound = false;
+let lastSbAuditExceedCount = 0;
 
 function clearElement(el) {
   if (!el) {
@@ -93,6 +96,7 @@ window.fetchDashboardData = async function () {
     const data = await SchoolService.getAll();
 
     applyRbacAndSplitSchools(data);
+    bindSmartBoardCardEvents();
     renderFilters();
     window.runFilter();
     ensureRealtimeSync();
@@ -285,6 +289,7 @@ function renderFilters() {
 
 window.setFilter = function (s) {
   activeStatus = s;
+  activeSbFilter = "NONE";
   window.runFilter();
 };
 
@@ -307,6 +312,7 @@ window.resetDashboardFilters = function () {
   activeStatus = "ALL";
   activeType = "ALL";
   activeDaerah = "ALL";
+  activeSbFilter = "NONE";
   searchTerm = "";
 
   const searchInput = document.getElementById("adminSearchInput");
@@ -338,8 +344,21 @@ window.resetDashboardFilters = function () {
   }
 };
 
+function hasSmartBoard(s) {
+  return Boolean(s && s.sb_ada === "YA");
+}
+
+function isSmartBoardAuditExceed(s) {
+  if (!s) {
+    return false;
+  }
+  const semua = parseInt(s.sb_bil_semua, 10) || 0;
+  const fungsi = parseInt(s.sb_bil_fungsi, 10) || 0;
+  return fungsi > semua;
+}
+
 window.runFilter = function () {
-  const filtered = dashboardData.filter((i) => {
+  const baseFiltered = dashboardData.filter((i) => {
     const statMatch =
       activeStatus === "ALL" ||
       (activeStatus === "LENGKAP" && i.is_lengkap) ||
@@ -361,10 +380,22 @@ window.runFilter = function () {
     return statMatch && typeMatch && searchMatch && daerahMatch;
   });
 
+  const auditExceedList = baseFiltered.filter(isSmartBoardAuditExceed);
+  if (activeSbFilter === "AUDIT_LEBIH" && auditExceedList.length === 0) {
+    activeSbFilter = "NONE";
+  }
+
+  const filtered =
+    activeSbFilter === "MEMILIKI"
+      ? baseFiltered.filter(hasSmartBoard)
+      : activeSbFilter === "AUDIT_LEBIH"
+        ? auditExceedList
+        : baseFiltered;
+
   currentFilteredList = filtered;
   updateBadgeCounts();
   renderGrid(filtered);
-  renderSmartBoardKPI(filtered);
+  renderSmartBoardKPI(baseFiltered);
 };
 
 function updateBadgeCounts() {
@@ -457,6 +488,65 @@ function updateBadgeCounts() {
   setTxt("cntTiadaPengurusan", context.filter((i) => !i.nama_pgb || !i.nama_gpk).length);
 }
 
+function scrollToSchoolTable() {
+  const wrapper = document.getElementById("schoolGridWrapper");
+  if (wrapper && typeof wrapper.scrollIntoView === "function") {
+    wrapper.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+}
+
+function toggleSmartBoardCardFilter(mode) {
+  if (mode === "MEMILIKI") {
+    const activating = activeSbFilter !== "MEMILIKI";
+    activeSbFilter = activating ? "MEMILIKI" : "NONE";
+    window.runFilter();
+    if (activating) {
+      scrollToSchoolTable();
+    }
+    return;
+  }
+
+  if (mode === "AUDIT_LEBIH") {
+    if (lastSbAuditExceedCount <= 0 && activeSbFilter !== "AUDIT_LEBIH") {
+      return;
+    }
+    const activating = activeSbFilter !== "AUDIT_LEBIH";
+    activeSbFilter = activating ? "AUDIT_LEBIH" : "NONE";
+    window.runFilter();
+    if (activating) {
+      scrollToSchoolTable();
+    }
+  }
+}
+
+function bindSmartBoardCardEvents() {
+  if (sbEventsBound) {
+    return;
+  }
+
+  const cardSekolah = document.getElementById("cardSbSekolah");
+  const cardFungsi = document.getElementById("cardSbFungsi");
+  if (!cardSekolah || !cardFungsi) {
+    return;
+  }
+
+  const attachInteractiveHandlers = (el, mode) => {
+    el.addEventListener("click", () => {
+      toggleSmartBoardCardFilter(mode);
+    });
+    el.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        toggleSmartBoardCardFilter(mode);
+      }
+    });
+  };
+
+  attachInteractiveHandlers(cardSekolah, "MEMILIKI");
+  attachInteractiveHandlers(cardFungsi, "AUDIT_LEBIH");
+  sbEventsBound = true;
+}
+
 function renderSmartBoardKPI(data) {
   const kpiPanel = document.getElementById("smartBoardKpiPanel");
   if (!kpiPanel) {
@@ -475,9 +565,21 @@ function renderSmartBoardKPI(data) {
     }
   });
 
+  const auditExceedSchools = data.filter(isSmartBoardAuditExceed);
+  lastSbAuditExceedCount = auditExceedSchools.length;
+  const hasAuditExceed = totalFungsi > totalUnit || auditExceedSchools.length > 0;
+
   const elSekolah = document.getElementById("kpiSbSekolah");
   const elUnit = document.getElementById("kpiSbUnit");
   const elFungsi = document.getElementById("kpiSbFungsi");
+  const cardSekolah = document.getElementById("cardSbSekolah");
+  const hintSekolah = document.getElementById("hintSbSekolah");
+  const cardFungsi = document.getElementById("cardSbFungsi");
+  const lblFungsi = document.getElementById("lblSbFungsi");
+  const badgeAudit = document.getElementById("badgeSbAudit");
+  const iconFungsiWrap = document.getElementById("iconSbFungsiWrap");
+  const iconFungsi = document.getElementById("iconSbFungsi");
+  const activeFilterBadge = document.getElementById("sbActiveFilterBadge");
 
   if (elSekolah) {
     elSekolah.textContent = String(countSekolah);
@@ -487,6 +589,88 @@ function renderSmartBoardKPI(data) {
   }
   if (elFungsi) {
     elFungsi.textContent = String(totalFungsi);
+  }
+
+  if (cardSekolah) {
+    const isSekolahActive = activeSbFilter === "MEMILIKI";
+    cardSekolah.setAttribute("aria-pressed", isSekolahActive ? "true" : "false");
+    cardSekolah.className = isSekolahActive
+      ? "min-h-[44px] bg-teal-50 p-4 rounded-xl border-2 border-teal-500 ring-2 ring-teal-200 shadow-md flex items-center justify-between cursor-pointer transition-all select-none"
+      : "min-h-[44px] bg-white p-4 rounded-xl border border-teal-100 shadow-sm flex items-center justify-between cursor-pointer hover:border-teal-400 hover:shadow-md transition-all select-none";
+    if (hintSekolah) {
+      hintSekolah.textContent = isSekolahActive
+        ? "Tapisan aktif (Klik untuk batal)"
+        : "Klik untuk senarai sekolah";
+    }
+  }
+
+  if (cardFungsi) {
+    const isAuditActive = activeSbFilter === "AUDIT_LEBIH";
+    if (hasAuditExceed) {
+      cardFungsi.setAttribute("role", "button");
+      cardFungsi.setAttribute("tabindex", "0");
+      cardFungsi.setAttribute("aria-pressed", isAuditActive ? "true" : "false");
+      cardFungsi.className = isAuditActive
+        ? "min-h-[44px] bg-red-100 p-4 rounded-xl border-2 border-red-600 ring-2 ring-red-300 shadow-md flex items-center justify-between cursor-pointer transition-all select-none"
+        : "min-h-[44px] bg-red-50 p-4 rounded-xl border-2 border-red-400 shadow-sm flex items-center justify-between cursor-pointer hover:border-red-600 hover:shadow-md transition-all select-none";
+      if (lblFungsi) {
+        lblFungsi.className = "text-[10px] font-black text-red-700 uppercase tracking-wider mb-1";
+      }
+      if (elFungsi) {
+        elFungsi.className = "text-2xl font-black text-red-600";
+      }
+      if (badgeAudit) {
+        badgeAudit.classList.remove("hidden");
+        badgeAudit.textContent = isAuditActive
+          ? `Tapisan Audit Aktif (${auditExceedSchools.length} Sekolah)`
+          : `Melebihi Unit (${auditExceedSchools.length} Sekolah - Klik)`;
+      }
+      if (iconFungsiWrap) {
+        iconFungsiWrap.className =
+          "w-10 h-10 bg-red-100 text-red-600 rounded-lg flex items-center justify-center text-lg shrink-0";
+      }
+      if (iconFungsi) {
+        iconFungsi.className = "fas fa-exclamation-triangle";
+      }
+    } else {
+      cardFungsi.removeAttribute("role");
+      cardFungsi.removeAttribute("tabindex");
+      cardFungsi.setAttribute("aria-pressed", "false");
+      cardFungsi.className =
+        "min-h-[44px] bg-white p-4 rounded-xl border border-emerald-100 shadow-sm flex items-center justify-between transition-all select-none";
+      if (lblFungsi) {
+        lblFungsi.className = "text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1";
+      }
+      if (elFungsi) {
+        elFungsi.className = "text-2xl font-black text-emerald-600";
+      }
+      if (badgeAudit) {
+        badgeAudit.classList.add("hidden");
+      }
+      if (iconFungsiWrap) {
+        iconFungsiWrap.className =
+          "w-10 h-10 bg-emerald-50 text-emerald-500 rounded-lg flex items-center justify-center text-lg shrink-0";
+      }
+      if (iconFungsi) {
+        iconFungsi.className = "fas fa-check-circle";
+      }
+    }
+  }
+
+  if (activeFilterBadge) {
+    if (activeSbFilter === "MEMILIKI") {
+      activeFilterBadge.className =
+        "text-[10px] font-bold px-2.5 py-1 rounded-full bg-teal-100 text-teal-700 border border-teal-200";
+      activeFilterBadge.textContent = `Tapisan: Sekolah Memiliki (${countSekolah})`;
+    } else if (activeSbFilter === "AUDIT_LEBIH") {
+      activeFilterBadge.className =
+        "text-[10px] font-bold px-2.5 py-1 rounded-full bg-red-100 text-red-700 border border-red-200";
+      activeFilterBadge.textContent = `Audit: Aktif Melebihi Unit (${auditExceedSchools.length})`;
+    } else {
+      activeFilterBadge.className =
+        "hidden text-[10px] font-bold px-2.5 py-1 rounded-full bg-teal-100 text-teal-700 border border-teal-200";
+      activeFilterBadge.textContent = "";
+    }
   }
 
   kpiPanel.classList.remove("hidden");
@@ -578,11 +762,14 @@ function createSmartBoardCell(s) {
   const td = document.createElement("td");
   td.className = "px-2 py-3 border-r border-slate-100 align-top text-center";
 
-  if (s.sb_ada === "YA") {
-    const fungsi = parseInt(s.sb_bil_fungsi, 10) || 0;
-    const semua = parseInt(s.sb_bil_semua, 10) || 0;
-    const sbColor =
-      fungsi === 0
+  const fungsi = parseInt(s.sb_bil_fungsi, 10) || 0;
+  const semua = parseInt(s.sb_bil_semua, 10) || 0;
+  const isExceed = fungsi > semua;
+
+  if (s.sb_ada === "YA" || isExceed) {
+    const sbColor = isExceed
+      ? "text-red-600 bg-red-100 border-red-300 ring-2 ring-red-200"
+      : fungsi === 0
         ? "text-red-500 bg-red-50 border-red-200"
         : fungsi < semua
           ? "text-amber-600 bg-amber-50 border-amber-200"
@@ -590,16 +777,22 @@ function createSmartBoardCell(s) {
 
     const wrap = document.createElement("div");
     wrap.className = "flex flex-col items-center justify-center gap-1";
-    wrap.title = `Kaedah: ${s.sb_kaedah || "-"}\nLokasi: ${s.sb_lokasi || "-"}`;
+    wrap.title = isExceed
+      ? `AMARAN AUDIT: Berfungsi (${fungsi}) melebihi Jumlah Unit (${semua})\nKaedah: ${s.sb_kaedah || "-"}\nLokasi: ${s.sb_lokasi || "-"}`
+      : `Kaedah: ${s.sb_kaedah || "-"}\nLokasi: ${s.sb_lokasi || "-"}`;
 
     const badge = document.createElement("span");
     badge.className = `inline-flex items-center justify-center w-6 h-6 rounded-full border shadow-sm ${sbColor}`;
     const icon = document.createElement("i");
-    icon.className = "fas fa-tv text-[10px]";
+    icon.className = isExceed
+      ? "fas fa-exclamation-triangle text-[10px]"
+      : "fas fa-tv text-[10px]";
     badge.appendChild(icon);
 
     const ratio = document.createElement("span");
-    ratio.className = "text-[9px] font-black text-slate-500";
+    ratio.className = isExceed
+      ? "text-[9px] font-black text-red-600"
+      : "text-[9px] font-black text-slate-500";
     ratio.textContent = `${fungsi}/${semua}`;
 
     wrap.appendChild(badge);
