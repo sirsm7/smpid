@@ -841,7 +841,7 @@ function renderAdminProgramTable() {
     if (pppdmProgramsList.length === 0) {
         const tr = document.createElement('tr');
         const td = document.createElement('td');
-        td.colSpan = 4;
+        td.colSpan = 2;
         td.className = 'p-6 text-center text-slate-400 italic';
         td.textContent = 'Tiada pertandingan didaftarkan lagi.';
         tr.appendChild(td);
@@ -854,20 +854,9 @@ function renderAdminProgramTable() {
         const tr = document.createElement('tr');
         tr.className = 'hover:bg-slate-50 transition';
 
-        const tdKod = document.createElement('td');
-        tdKod.className = 'px-4 py-2.5 font-mono font-bold text-indigo-700 whitespace-nowrap';
-        tdKod.textContent = prog.kod_program;
-
         const tdNama = document.createElement('td');
         tdNama.className = 'px-4 py-2.5 font-semibold text-slate-700';
         tdNama.textContent = prog.nama_program;
-
-        const tdKat = document.createElement('td');
-        tdKat.className = 'px-4 py-2.5 text-center';
-        const katBadge = document.createElement('span');
-        katBadge.className = 'px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-bold uppercase';
-        katBadge.textContent = prog.kategori || 'DIGITAL';
-        tdKat.appendChild(katBadge);
 
         const tdStatus = document.createElement('td');
         tdStatus.className = 'px-4 py-2.5 text-center';
@@ -884,9 +873,7 @@ function renderAdminProgramTable() {
         });
         tdStatus.appendChild(btnStatus);
 
-        tr.appendChild(tdKod);
         tr.appendChild(tdNama);
-        tr.appendChild(tdKat);
         tr.appendChild(tdStatus);
         fragment.appendChild(tr);
     });
@@ -909,7 +896,7 @@ function populateProgramSelectDropdown() {
     activePrograms.forEach(prog => {
         const opt = document.createElement('option');
         opt.value = String(prog.id);
-        opt.textContent = `[${prog.kod_program}] ${prog.nama_program}`;
+        opt.textContent = prog.nama_program;
         fragment.appendChild(opt);
     });
     select.appendChild(fragment);
@@ -957,22 +944,32 @@ async function upsertProgramWithFallback(payload) {
     }
 }
 
+function generateAutoProgramCode() {
+    const stamp = Date.now().toString(36).toUpperCase();
+    const rand = Math.random().toString(36).substring(2, 6).toUpperCase();
+    return `PPPDM_${yearCurrent}_${stamp}_${rand}`;
+}
+
 window.simpanProgramPppdm = async function() {
     if (!isPppdmAdminUser() || programSubmitBusy) return;
 
-    const kodInput = document.getElementById('inputKodProgramPppdm');
-    const katInput = document.getElementById('inputKategoriProgramPppdm');
     const namaInput = document.getElementById('inputNamaProgramPppdm');
     const aktifInput = document.getElementById('inputStatusAktifProgramPppdm');
     const btn = document.getElementById('btnSimpanProgramPppdm');
 
-    const kodProgram = kodInput ? kodInput.value.trim().toUpperCase().replace(/\s+/g, '_') : '';
-    const kategori = katInput ? katInput.value.trim().toUpperCase() : 'DIGITAL';
     const namaProgram = namaInput ? namaInput.value.trim().toUpperCase() : '';
     const statusAktif = aktifInput ? Boolean(aktifInput.checked) : true;
 
-    if (!kodProgram || !namaProgram) {
-        Swal.fire('Maklumat Tidak Lengkap', 'Sila isi Kod Program dan Nama Pertandingan.', 'warning');
+    if (!namaProgram) {
+        Swal.fire('Maklumat Tidak Lengkap', 'Sila isi Nama Pertandingan atau Program.', 'warning');
+        return;
+    }
+
+    const isDuplicateName = pppdmProgramsList.some(
+        p => String(p.nama_program || '').trim().toUpperCase() === namaProgram
+    );
+    if (isDuplicateName) {
+        Swal.fire('Pertandingan Sudah Wujud', 'Nama pertandingan ini telah didaftarkan dalam senarai.', 'warning');
         return;
     }
 
@@ -981,9 +978,9 @@ window.simpanProgramPppdm = async function() {
 
     try {
         await upsertProgramWithFallback({
-            kod_program: kodProgram,
+            kod_program: generateAutoProgramCode(),
             nama_program: namaProgram,
-            kategori: kategori || 'DIGITAL',
+            kategori: 'DIGITAL',
             status_aktif: statusAktif
         });
 
@@ -1016,7 +1013,7 @@ async function toggleProgramStatusPppdm(prog) {
         await upsertProgramWithFallback({
             kod_program: prog.kod_program,
             nama_program: prog.nama_program,
-            kategori: prog.kategori || 'DIGITAL',
+            kategori: 'DIGITAL',
             status_aktif: prog.status_aktif === false
         });
         await loadPppdmPrograms();
@@ -1071,12 +1068,42 @@ async function syncExistingChecklistSelection() {
     window.renderBulkSchoolChecklist();
 }
 
+function populateBulkDaerahFilter() {
+    const select = document.getElementById('filterDaerahBulkPppdm');
+    if (!select) return;
+
+    const userRole = localStorage.getItem(APP_CONFIG.SESSION.USER_ROLE);
+    if (['SUPER_ADMIN', 'JPNMEL'].includes(userRole)) {
+        select.classList.remove('hidden');
+        clearElement(select);
+        const fragment = document.createDocumentFragment();
+        const defaultOpt = document.createElement('option');
+        defaultOpt.value = 'ALL';
+        defaultOpt.textContent = 'SEMUA DAERAH';
+        fragment.appendChild(defaultOpt);
+
+        if (APP_CONFIG.PPD_MAPPING) {
+            const uniqueDaerahs = [...new Set(Object.values(APP_CONFIG.PPD_MAPPING))].sort();
+            uniqueDaerahs.forEach(d => {
+                const opt = document.createElement('option');
+                opt.value = d;
+                opt.textContent = d;
+                fragment.appendChild(opt);
+            });
+        }
+        select.appendChild(fragment);
+    } else {
+        select.classList.add('hidden');
+    }
+}
+
 window.openModalPppdmPenyertaan = async function() {
     if (!isPppdmAdminUser()) return;
     const modal = document.getElementById('modalPppdmPenyertaan');
     if (!modal) return;
     modal.classList.remove('hidden');
 
+    populateBulkDaerahFilter();
     populateTahunPenyertaanDropdown();
     window.switchPppdmBulkMode('checklist');
 
@@ -1120,9 +1147,13 @@ window.switchPppdmBulkMode = function(mode) {
 
 function getFilteredBulkSchools() {
     const keyword = (document.getElementById('searchSekolahBulkPppdm')?.value || '').trim().toUpperCase();
+    const daerahFilter = document.getElementById('filterDaerahBulkPppdm')?.value || 'ALL';
     const jenisFilter = document.getElementById('filterJenisBulkPppdm')?.value || 'ALL';
 
     return validSchoolsList.filter(s => {
+        if (daerahFilter !== 'ALL' && getSchoolDaerah(s.kod_sekolah) !== daerahFilter) {
+            return false;
+        }
         const sType = getSchoolType(s.kod_sekolah);
         if (jenisFilter !== 'ALL' && sType !== jenisFilter) {
             return false;
@@ -1272,13 +1303,14 @@ window.simpanPenyertaanChecklistPukal = async function() {
 window.muatTurunTemplatPppdmCSV = function() {
     const selectedProgId = document.getElementById('selectProgramPenyertaanPppdm')?.value || '';
     const selectedProg = pppdmProgramsList.find(p => String(p.id) === selectedProgId);
-    const sampleKodProgram = selectedProg ? selectedProg.kod_program : 'PROG_2026_01';
+    const sampleNamaProgram = selectedProg ? selectedProg.nama_program : 'PERTANDINGAN INOVASI DIGITAL 2026';
+    const escapedProg = `"${sampleNamaProgram.replace(/"/g, '""')}"`;
     const sampleTahun = document.getElementById('selectTahunPenyertaanPppdm')?.value || String(yearCurrent);
     const sampleSchool = validSchoolsList[0]?.kod_sekolah || 'MBA0001';
 
     const csvContent =
-        'kod_sekolah,kod_program,tahun,penyertaan\n' +
-        `${sampleSchool},${sampleKodProgram},${sampleTahun},TRUE\n`;
+        'kod_sekolah,nama_program,tahun,penyertaan\n' +
+        `${sampleSchool},${escapedProg},${sampleTahun},TRUE\n`;
 
     const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -1317,6 +1349,7 @@ window.pratontonCsvPenyertaanPppdm = function(inputEl) {
     const fallbackTahun = parseInt(document.getElementById('selectTahunPenyertaanPppdm')?.value || String(yearCurrent), 10);
 
     const validSchoolMap = new Map(validSchoolsList.map(s => [s.kod_sekolah.toUpperCase(), s.nama_sekolah || s.kod_sekolah]));
+    const programByNameMap = new Map(pppdmProgramsList.map(p => [String(p.nama_program || '').trim().toUpperCase(), p]));
     const programByCodeMap = new Map(pppdmProgramsList.map(p => [p.kod_program.toUpperCase(), p]));
     const programByIdMap = new Map(pppdmProgramsList.map(p => [String(p.id), p]));
 
@@ -1334,15 +1367,18 @@ window.pratontonCsvPenyertaanPppdm = function(inputEl) {
                 });
 
                 const kodSekolah = (normalized.kod_sekolah || '').toUpperCase();
+                const namaProgramCsv = (normalized.nama_program || '').toUpperCase();
                 const kodProgramCsv = (normalized.kod_program || '').toUpperCase();
                 const tahunCsv = normalized.tahun ? parseInt(normalized.tahun, 10) : fallbackTahun;
                 const rawPenyertaan = (normalized.penyertaan || 'TRUE').toUpperCase();
                 const penyertaanBool = !['FALSE', '0', 'TIDAK', 'NO'].includes(rawPenyertaan);
 
                 let progObj = null;
-                if (kodProgramCsv && programByCodeMap.has(kodProgramCsv)) {
+                if (namaProgramCsv && programByNameMap.has(namaProgramCsv)) {
+                    progObj = programByNameMap.get(namaProgramCsv);
+                } else if (kodProgramCsv && programByCodeMap.has(kodProgramCsv)) {
                     progObj = programByCodeMap.get(kodProgramCsv);
-                } else if (!kodProgramCsv && fallbackProgId && programByIdMap.has(fallbackProgId)) {
+                } else if (!namaProgramCsv && !kodProgramCsv && fallbackProgId && programByIdMap.has(fallbackProgId)) {
                     progObj = programByIdMap.get(fallbackProgId);
                 }
 
@@ -1353,7 +1389,7 @@ window.pratontonCsvPenyertaanPppdm = function(inputEl) {
 
                 let statusMsg = 'SAH';
                 if (!isSchoolValid) statusMsg = 'KOD SEKOLAH TIDAK SAH';
-                else if (!isProgValid) statusMsg = 'KOD PROGRAM TIDAK SAH';
+                else if (!isProgValid) statusMsg = 'NAMA PROGRAM TIDAK SAH';
                 else if (!isYearValid) statusMsg = 'TAHUN TIDAK SAH';
 
                 if (isValid) {
@@ -1369,7 +1405,7 @@ window.pratontonCsvPenyertaanPppdm = function(inputEl) {
                 previewList.push({
                     kod_sekolah: kodSekolah || '-',
                     nama_sekolah: isSchoolValid ? validSchoolMap.get(kodSekolah) : '-',
-                    nama_program: progObj ? progObj.nama_program : (kodProgramCsv || '-'),
+                    nama_program: progObj ? progObj.nama_program : (namaProgramCsv || kodProgramCsv || '-'),
                     tahun: isYearValid ? tahunCsv : '-',
                     isValid,
                     statusMsg
