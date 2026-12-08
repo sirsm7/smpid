@@ -524,11 +524,18 @@
                                 </div>
                             </div>
 
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div>
-                                    <label for="selectSekolahPencapaianPppdm" class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Sekolah Menyertai</label>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <div class="md:col-span-2 space-y-2">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <label for="selectSekolahPencapaianPppdm" class="block text-[10px] font-black text-slate-500 uppercase tracking-wider">Sekolah Menyertai Pertandingan Ini</label>
+                                        <span id="countSekolahMenyertaiPppdm" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">0 Sekolah</span>
+                                    </div>
+                                    <div class="relative">
+                                        <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none"></i>
+                                        <input type="text" id="searchSekolahPencapaianPppdm" aria-label="Cari Kod Sekolah Menyertai" placeholder="CARI KOD SEKOLAH (CTH: MBA0001)..." oninput="this.value = this.value.toUpperCase(); filterSekolahPencapaianDropdown()" class="w-full min-h-[44px] pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-xs font-bold uppercase bg-white outline-none focus:border-amber-500">
+                                    </div>
                                     <select id="selectSekolahPencapaianPppdm" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold uppercase bg-white outline-none focus:border-amber-500" required>
-                                        <option value="">-- PILIH SEKOLAH --</option>
+                                        <option value="">-- PILIH SEKOLAH MENYERTAI --</option>
                                     </select>
                                 </div>
                                 <div>
@@ -595,7 +602,7 @@
         </main>
     </div>
 
-    <script type="module" src="/modules/pppdm/script.js?v=2026.8"></script>
+    <script type="module" src="/modules/pppdm/script.js?v=2026.9"></script>
 
     <script>
         const referrer = document.referrer || '';

@@ -33,6 +33,7 @@ let pppdmProgramsList = [];
 let selectedBulkSchoolCodes = new Set();
 let parsedCsvValidRows = [];
 let pencapaianRawList = [];
+let participatingSchoolsForPencapaian = [];
 let programSubmitBusy = false;
 let penyertaanSubmitBusy = false;
 let pencapaianSubmitBusy = false;
@@ -1896,10 +1897,9 @@ function populateProgramPencapaianDropdown() {
 }
 
 async function populateSekolahPencapaianDropdown(programIdVal, tahunVal) {
-    const select = document.getElementById('selectSekolahPencapaianPppdm');
-    if (!select) return;
-    const prevVal = select.value;
     const participatingCodes = new Set();
+    const selectedProg = pppdmProgramsList.find(p => String(p.id) === String(programIdVal));
+    const namaProgramUpper = selectedProg ? toUpperText(selectedProg.nama_program) : '';
 
     if (db && programIdVal && !Number.isNaN(tahunVal)) {
         const { data, error } = await db
@@ -1916,37 +1916,96 @@ async function populateSekolahPencapaianDropdown(programIdVal, tahunVal) {
                 }
             });
         }
+
+        if (namaProgramUpper) {
+            Object.values(processedSchools).forEach(school => {
+                if (!school || !Array.isArray(school.activities)) return;
+                const hasJoined = school.activities.some(
+                    act => Number(act.tahun) === Number(tahunVal) && toUpperText(act.program) === namaProgramUpper
+                );
+                if (hasJoined) {
+                    participatingCodes.add(toUpperText(school.kod));
+                }
+            });
+        }
+    }
+
+    participatingSchoolsForPencapaian = validSchoolsList
+        .filter(s => participatingCodes.has(toUpperText(s.kod_sekolah)))
+        .sort((a, b) => toUpperText(a.nama_sekolah, a.kod_sekolah).localeCompare(toUpperText(b.nama_sekolah, b.kod_sekolah)));
+
+    const countBadge = document.getElementById('countSekolahMenyertaiPppdm');
+    if (countBadge) {
+        countBadge.textContent = `${participatingSchoolsForPencapaian.length} SEKOLAH`;
+    }
+
+    window.filterSekolahPencapaianDropdown();
+}
+
+window.filterSekolahPencapaianDropdown = function() {
+    const select = document.getElementById('selectSekolahPencapaianPppdm');
+    if (!select) return;
+
+    const prevVal = toUpperText(select.value);
+    const searchVal = toUpperText(document.getElementById('searchSekolahPencapaianPppdm')?.value);
+
+    let filteredSchools = [...participatingSchoolsForPencapaian];
+    if (searchVal) {
+        filteredSchools = filteredSchools
+            .filter(s => {
+                const kod = toUpperText(s.kod_sekolah);
+                const nama = toUpperText(s.nama_sekolah);
+                return kod.includes(searchVal) || nama.includes(searchVal);
+            })
+            .sort((a, b) => {
+                const aKod = toUpperText(a.kod_sekolah);
+                const bKod = toUpperText(b.kod_sekolah);
+                const aPrefix = aKod.startsWith(searchVal) ? 0 : 1;
+                const bPrefix = bKod.startsWith(searchVal) ? 0 : 1;
+                if (aPrefix !== bPrefix) return aPrefix - bPrefix;
+                return toUpperText(a.nama_sekolah, aKod).localeCompare(toUpperText(b.nama_sekolah, bKod));
+            });
     }
 
     clearElement(select);
     const fragment = document.createDocumentFragment();
     const defaultOpt = document.createElement('option');
     defaultOpt.value = '';
-    defaultOpt.textContent = '-- PILIH SEKOLAH --';
+
+    if (participatingSchoolsForPencapaian.length === 0) {
+        defaultOpt.textContent = '-- TIADA SEKOLAH MENYERTAI PERTANDINGAN INI --';
+        select.disabled = true;
+    } else if (filteredSchools.length === 0) {
+        defaultOpt.textContent = '-- TIADA PADANAN KOD / NAMA SEKOLAH --';
+        select.disabled = false;
+    } else {
+        defaultOpt.textContent = '-- PILIH SEKOLAH MENYERTAI --';
+        select.disabled = false;
+    }
     fragment.appendChild(defaultOpt);
 
-    const sortedSchools = [...validSchoolsList].sort((a, b) => {
-        const aJoined = participatingCodes.has(toUpperText(a.kod_sekolah)) ? 0 : 1;
-        const bJoined = participatingCodes.has(toUpperText(b.kod_sekolah)) ? 0 : 1;
-        if (aJoined !== bJoined) return aJoined - bJoined;
-        return toUpperText(a.nama_sekolah, a.kod_sekolah).localeCompare(toUpperText(b.nama_sekolah, b.kod_sekolah));
-    });
-
-    sortedSchools.forEach(s => {
+    filteredSchools.forEach(s => {
         const kod = toUpperText(s.kod_sekolah);
         const nama = toUpperText(s.nama_sekolah, kod);
-        const isJoined = participatingCodes.has(kod);
         const opt = document.createElement('option');
         opt.value = kod;
-        opt.textContent = isJoined ? `[MENYERTAI] ${nama} (${kod})` : `${nama} (${kod})`;
+        opt.textContent = `${kod} - ${nama}`;
         fragment.appendChild(opt);
     });
     select.appendChild(fragment);
 
-    if (prevVal && sortedSchools.some(s => toUpperText(s.kod_sekolah) === prevVal)) {
+    const exactCodeMatch = searchVal
+        ? filteredSchools.find(s => toUpperText(s.kod_sekolah) === searchVal)
+        : null;
+
+    if (exactCodeMatch) {
+        select.value = toUpperText(exactCodeMatch.kod_sekolah);
+    } else if (searchVal && filteredSchools.length === 1) {
+        select.value = toUpperText(filteredSchools[0].kod_sekolah);
+    } else if (prevVal && filteredSchools.some(s => toUpperText(s.kod_sekolah) === prevVal)) {
         select.value = prevVal;
     }
-}
+};
 
 function renderSenaraiPencapaianModalTable(namaProgram, tahunVal) {
     const tbody = document.getElementById('tbodySenaraiPencapaianPppdm');
@@ -2054,6 +2113,9 @@ window.onChangeFilterPencapaianPppdm = async function() {
     const selectedProg = pppdmProgramsList.find(p => String(p.id) === programIdVal);
     const namaProgram = selectedProg ? selectedProg.nama_program : '';
 
+    const searchInput = document.getElementById('searchSekolahPencapaianPppdm');
+    if (searchInput) searchInput.value = '';
+
     await populateSekolahPencapaianDropdown(programIdVal, tahunVal);
     renderSenaraiPencapaianModalTable(namaProgram, tahunVal);
 };
@@ -2100,6 +2162,12 @@ window.simpanPencapaianTertinggiPppdm = async function() {
 
     if (!ALLOWED_PPPDM_PERINGKAT.includes(peringkat)) {
         Swal.fire('PERINGKAT TIDAK SAH', 'HANYA PENCAPAIAN PERINGKAT NEGERI DAN KEBANGSAAN SAHAJA DIREKODKAN.', 'warning');
+        return;
+    }
+
+    const isParticipatingSchool = participatingSchoolsForPencapaian.some(s => toUpperText(s.kod_sekolah) === kodSekolah);
+    if (!isParticipatingSchool) {
+        Swal.fire('SEKOLAH TIDAK MENYERTAI', 'HANYA SEKOLAH YANG MENYERTAI PERTANDINGAN INI BOLEH DIREKODKAN PENCAPAIAN TERTINGGI.', 'warning');
         return;
     }
 
