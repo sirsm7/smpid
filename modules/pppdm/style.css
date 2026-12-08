@@ -1,7 +1,6 @@
 /* modules/pppdm/style.css */
 
-/* IMPORT FONT & GLOBAL */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
 
 body { 
     font-family: 'Inter', sans-serif; 
@@ -59,7 +58,17 @@ body {
 .kpi-card.active-filter {
     background-color: white !important;
     box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-    /* Ring dikawal oleh class utility Tailwind dalam HTML/JS */
+}
+
+.jenis-filter-btn {
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.jenis-filter-btn:focus-visible {
+    outline: 2px solid #4f46e5;
+    outline-offset: 2px;
 }
 
 /* SCROLLBAR TERSUAI */

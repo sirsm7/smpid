@@ -20,7 +20,8 @@ let programStats = {};
 let schoolTypeMap = {};
 let schoolDaerahMap = {};
 
-let activeCardFilter = 'ALL'; 
+let activeCardFilter = 'ALL';
+let activeJenisFilter = 'ALL';
 let yearCurrent = new Date().getFullYear();
 let yearPrev = yearCurrent - 1;
 let validSchoolsList = [];
@@ -61,29 +62,27 @@ document.addEventListener('DOMContentLoaded', async () => {
     await fetchData();
 });
 
-// FUNGSI BANTUAN: BINA PETA JENIS & DAERAH SEKOLAH
+function classifyJenisSekolah(rawJenis) {
+    if (!rawJenis) return 'LAIN';
+    const jenis = String(rawJenis).toUpperCase().trim();
+    const srExact = ['SK', 'SJKC', 'SJKT', 'SJK(C)', 'SJK(T)', 'SR SABK', 'SABK (SR)', 'SK KHAS', 'SK ASLI'];
+    const smExact = ['SMK', 'SBP', 'SM SABK', 'SABK (SM)', 'SMKA', 'SMT', 'KV', 'KOLEJ VOKASIONAL', 'SM KHAS'];
+    if (srExact.includes(jenis) || jenis.startsWith('SK ') || jenis.startsWith('SJK')) {
+        return 'SR';
+    }
+    if (smExact.includes(jenis) || jenis.startsWith('SMK') || jenis.startsWith('SM ')) {
+        return 'SM';
+    }
+    return 'LAIN';
+}
+
 function buildSchoolMetadataMap(sekolahData) {
     schoolTypeMap = {};
     schoolDaerahMap = {};
-    const srTypes = ['SK', 'SJKC', 'SJKT', 'SR SABK'];
-    const smTypes = ['SMK', 'SBP', 'SM SABK', 'KV'];
 
     sekolahData.forEach(s => {
         schoolDaerahMap[s.kod_sekolah] = s.daerah || 'TIADA REKOD';
-        
-        if (!s.jenis_sekolah) {
-            schoolTypeMap[s.kod_sekolah] = 'LAIN';
-            return;
-        }
-        
-        const jenis = s.jenis_sekolah.toUpperCase().trim();
-        if (srTypes.includes(jenis)) {
-            schoolTypeMap[s.kod_sekolah] = 'SR';
-        } else if (smTypes.includes(jenis)) {
-            schoolTypeMap[s.kod_sekolah] = 'SM';
-        } else {
-            schoolTypeMap[s.kod_sekolah] = 'LAIN';
-        }
+        schoolTypeMap[s.kod_sekolah] = classifyJenisSekolah(s.jenis_sekolah);
     });
 }
 
@@ -135,18 +134,14 @@ async function fetchData() {
         
         const data = analisaDataRaw;
 
-        const calYear = new Date().getFullYear();
-        const yearSet = new Set(data.map(d => Number(d.tahun)).filter(y => !Number.isNaN(y) && y > 0));
-        yearSet.add(calYear);
-        const years = [...yearSet].sort((a, b) => b - a);
-        if (years.length > 0) yearCurrent = years[0];
-        yearPrev = years.length > 1 ? years[1] : yearCurrent - 1;
+        yearCurrent = new Date().getFullYear();
+        yearPrev = yearCurrent - 1;
 
         updateYearLabels();
         processData(data);
         populateDaerahFilter();
         
-        applyFilters(); 
+        window.setCardFilter(activeCardFilter);
 
     } catch {
         const tableBody = document.getElementById('comparisonTableBody');
@@ -165,9 +160,13 @@ async function fetchData() {
 
 function updateYearLabels() {
     const ids = {
+        'badgeCurrentYearFilter': String(yearCurrent),
         'header-year-curr': `${yearCurrent} (Terkini)`,
         'header-year-prev': `${yearPrev} (Terdahulu)`,
-        'label-year-curr': `Aktif ${yearCurrent}`,
+        'label-year-active': String(yearCurrent),
+        'label-year-acts': String(yearCurrent),
+        'label-year-trans': String(yearCurrent),
+        'label-year-zero': String(yearCurrent),
         'detail-lbl-curr': `Tahun ${yearCurrent}`,
         'detail-lbl-prev': `Tahun ${yearPrev}`,
         'header-prog-curr': `Tahun ${yearCurrent}`,
@@ -177,7 +176,7 @@ function updateYearLabels() {
 
     for (const [id, text] of Object.entries(ids)) {
         const el = document.getElementById(id);
-        if(el) el.innerText = text;
+        if (el) el.textContent = text;
     }
 }
 
@@ -274,49 +273,47 @@ function populateParlimenFilter() {
     select.appendChild(fragment);
 }
 
-// 3. RENDER KPI SECARA DINAMIK
 function updateKPICards(dataList) {
-    const totalSchools = dataList.length; 
+    const totalSchools = dataList.length;
     const allSr = dataList.filter(s => s.type === 'SR').length;
     const allSm = dataList.filter(s => s.type === 'SM').length;
 
-    const activeSchoolsList = dataList.filter(s => s.activities.length > 0);
+    const activeSchoolsList = dataList.filter(s => (s.scores[yearCurrent] || 0) > 0);
     const activeSchoolsCount = activeSchoolsList.length;
     const activeSr = activeSchoolsList.filter(s => s.type === 'SR').length;
     const activeSm = activeSchoolsList.filter(s => s.type === 'SM').length;
 
-    const totalActs = dataList.reduce((acc, s) => acc + s.activities.length, 0);
-    const actsSr = dataList.filter(s => s.type === 'SR').reduce((acc, s) => acc + s.activities.length, 0);
-    const actsSm = dataList.filter(s => s.type === 'SM').reduce((acc, s) => acc + s.activities.length, 0);
-
-    const currentActiveList = dataList.filter(s => (s.scores[yearCurrent] || 0) > 0);
-    const currentActiveCount = currentActiveList.length;
-    const currSr = currentActiveList.filter(s => s.type === 'SR').length;
-    const currSm = currentActiveList.filter(s => s.type === 'SM').length;
+    const totalActs = dataList.reduce((acc, s) => acc + (s.scores[yearCurrent] || 0), 0);
+    const actsSr = dataList.filter(s => s.type === 'SR').reduce((acc, s) => acc + (s.scores[yearCurrent] || 0), 0);
+    const actsSm = dataList.filter(s => s.type === 'SM').reduce((acc, s) => acc + (s.scores[yearCurrent] || 0), 0);
 
     const transformList = dataList.filter(s => (s.scores[yearCurrent] || 0) > (s.scores[yearPrev] || 0));
     const transformCount = transformList.length;
     const transSr = transformList.filter(s => s.type === 'SR').length;
     const transSm = transformList.filter(s => s.type === 'SM').length;
 
-    const zeroList = dataList.filter(s => s.activities.length === 0);
+    const zeroList = dataList.filter(s => (s.scores[yearCurrent] || 0) === 0);
     const zeroCount = zeroList.length;
     const zeroSr = zeroList.filter(s => s.type === 'SR').length;
     const zeroSm = zeroList.filter(s => s.type === 'SM').length;
 
-    const setTxt = (id, val) => { 
+    const setTxt = (id, val) => {
         const el = document.getElementById(id);
-        if(el) el.innerText = val; 
+        if (el) el.textContent = String(val);
     };
     
     setTxt('kpi-total-schools', totalSchools);
     setTxt('kpi-active-schools', activeSchoolsCount);
-    setTxt('kpi-sr-active', activeSr);
-    setTxt('kpi-sm-active', activeSm);
     setTxt('kpi-total-acts', totalActs);
-    setTxt('kpi-year-curr', currentActiveCount);
     setTxt('kpi-transform', transformCount);
     setTxt('kpi-zero', zeroCount);
+
+    const subLabel = activeJenisFilter === 'SM'
+        ? 'Sekolah Menengah'
+        : activeJenisFilter === 'SR'
+            ? 'Sekolah Rendah'
+            : 'Populasi Semasa';
+    setTxt('kpi-all-sub', subLabel);
 
     setTxt('kpi-all-sr', `SR: ${allSr}`);
     setTxt('kpi-all-sm', `SM: ${allSm}`);
@@ -324,8 +321,6 @@ function updateKPICards(dataList) {
     setTxt('kpi-active-sm', `SM: ${activeSm}`);
     setTxt('kpi-acts-sr', `SR: ${actsSr}`);
     setTxt('kpi-acts-sm', `SM: ${actsSm}`);
-    setTxt('kpi-curr-sr', `SR: ${currSr}`);
-    setTxt('kpi-curr-sm', `SM: ${currSm}`);
     setTxt('kpi-trans-sr', `SR: ${transSr}`);
     setTxt('kpi-trans-sm', `SM: ${transSm}`);
     setTxt('kpi-zero-sr', `SR: ${zeroSr}`);
@@ -352,52 +347,73 @@ function rebuildProgramStats(dataList) {
     });
 }
 
-// 4. INTERACTIVE CARD FILTER (Bilik Dashboard)
-window.setCardFilter = function(type) {
-    activeCardFilter = type;
-    
-    const cards = ['ALL', 'ACTIVE', 'SR', 'SM', 'TOTAL_ACTS', 'CURRENT', 'TRANSFORM', 'ZERO'];
-    cards.forEach(c => {
-        const el = document.getElementById(`card-${c}`);
-        if(el) el.classList.remove('ring-4', 'ring-offset-2', 'ring-indigo-300', 'active-filter');
+window.setJenisSekolahFilter = function(jenis) {
+    const normalized = ['ALL', 'SM', 'SR'].includes(jenis) ? jenis : 'ALL';
+    activeJenisFilter = normalized;
+
+    ['ALL', 'SM', 'SR'].forEach(item => {
+        const btn = document.getElementById(`btn-jenis-${item}`);
+        if (!btn) return;
+        if (item === normalized) {
+            btn.className = 'jenis-filter-btn min-h-[44px] px-4 py-2 rounded-lg text-xs font-black bg-indigo-600 text-white shadow-sm transition';
+        } else {
+            btn.className = 'jenis-filter-btn min-h-[44px] px-4 py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-indigo-700 transition';
+        }
     });
 
-    const activeEl = document.getElementById(`card-${type}`);
-    if(activeEl) activeEl.classList.add('active-filter', 'ring-4', 'ring-offset-2', 'ring-indigo-300');
+    const programSelect = document.getElementById('filterProgramJenis');
+    if (programSelect && programSelect.value !== normalized) {
+        programSelect.value = normalized;
+    }
+
+    window.setCardFilter(activeCardFilter);
+};
+
+window.setCardFilter = function(type) {
+    const validCards = ['ALL', 'ACTIVE', 'TOTAL_ACTS', 'TRANSFORM', 'ZERO'];
+    activeCardFilter = validCards.includes(type) ? type : 'ALL';
+    
+    validCards.forEach(c => {
+        const el = document.getElementById(`card-${c}`);
+        if (el) el.classList.remove('ring-4', 'ring-offset-2', 'ring-indigo-300', 'active-filter');
+    });
+
+    const activeEl = document.getElementById(`card-${activeCardFilter}`);
+    if (activeEl) activeEl.classList.add('active-filter', 'ring-4', 'ring-offset-2', 'ring-indigo-300');
+
+    const jenisTag = activeJenisFilter === 'SM'
+        ? ' [SM]'
+        : activeJenisFilter === 'SR'
+            ? ' [SR]'
+            : '';
 
     const statusLabels = {
-        'ALL': 'SEMUA SEKOLAH (KESELURUHAN)',
-        'ACTIVE': 'SEKOLAH TERLIBAT (ADA REKOD)',
-        'SR': 'SEKOLAH RENDAH TERLIBAT (ADA REKOD)',
-        'SM': 'SEKOLAH MENENGAH TERLIBAT (ADA REKOD)',
-        'TOTAL_ACTS': 'SENARAI MENGIKUT JUMLAH PENYERTAAN',
-        'CURRENT': `SEKOLAH AKTIF TAHUN ${yearCurrent}`,
-        'TRANSFORM': 'SEKOLAH YANG MENINGKAT (TRANSFORMASI)',
-        'ZERO': 'SEKOLAH TIADA PENYERTAAN (SIFAR)'
+        'ALL': `SEMUA SEKOLAH${jenisTag}`,
+        'ACTIVE': `SEKOLAH TERLIBAT TAHUN ${yearCurrent}${jenisTag}`,
+        'TOTAL_ACTS': `PENYERTAAN TAHUN ${yearCurrent}${jenisTag}`,
+        'TRANSFORM': `SEKOLAH MENINGKAT (${yearCurrent} VS ${yearPrev})${jenisTag}`,
+        'ZERO': `TIADA REKOD TAHUN ${yearCurrent}${jenisTag}`
     };
     
     const labelEl = document.getElementById('displayFilterStatus');
-    if(labelEl) {
-        labelEl.innerText = statusLabels[type] || type;
-        labelEl.className = "uppercase font-extrabold ml-1"; 
-        if (type === 'ZERO') labelEl.classList.add('text-red-600');
-        else if (type === 'TRANSFORM') labelEl.classList.add('text-orange-500');
-        else if (type === 'CURRENT') labelEl.classList.add('text-green-600');
-        else if (type === 'SR') labelEl.classList.add('text-cyan-600');
-        else if (type === 'SM') labelEl.classList.add('text-fuchsia-600');
+    if (labelEl) {
+        labelEl.textContent = statusLabels[activeCardFilter] || activeCardFilter;
+        labelEl.className = "uppercase font-extrabold ml-1";
+        if (activeCardFilter === 'ZERO') labelEl.classList.add('text-red-600');
+        else if (activeCardFilter === 'TRANSFORM') labelEl.classList.add('text-orange-500');
+        else if (activeJenisFilter === 'SM') labelEl.classList.add('text-fuchsia-600');
+        else if (activeJenisFilter === 'SR') labelEl.classList.add('text-cyan-600');
         else labelEl.classList.add('text-blue-600');
     }
 
     applyFilters();
-}
+};
 
-// 5. FILTER PUSAT & RENDER JADUAL (Pusat Kawalan Penapisan)
 window.applyFilters = function() {
     const parlimenFilter = document.getElementById('filterParlimen')?.value || 'ALL';
     const daerahFilter = document.getElementById('filterDaerah')?.value || 'ALL';
 
-    // 1. TAPISAN KAWASAN (Dropdown)
-    let baseFiltered = [...globalData]; 
+    let baseFiltered = [...globalData];
 
     if (daerahFilter !== 'ALL') {
         baseFiltered = baseFiltered.filter(s => s.daerah === daerahFilter);
@@ -405,55 +421,43 @@ window.applyFilters = function() {
     if (parlimenFilter !== 'ALL') {
         baseFiltered = baseFiltered.filter(s => s.parlimen === parlimenFilter);
     }
+    if (activeJenisFilter !== 'ALL') {
+        baseFiltered = baseFiltered.filter(s => s.type === activeJenisFilter);
+    }
 
-    // 2. KEMASKINI KPI & TAB PROGRAM (Dinamic Cascading)
     updateKPICards(baseFiltered);
     rebuildProgramStats(baseFiltered);
     renderProgramTable();
 
-    // 3. TAPISAN KAD AKTIF (Active Card Filter - Cth: Hanya SR, atau Zero)
     let tableFiltered = [...baseFiltered];
     
     if (activeCardFilter === 'ACTIVE') {
-        tableFiltered = tableFiltered.filter(s => s.activities.length > 0);
-        tableFiltered.sort((a, b) => b.activities.length - a.activities.length);
-    } 
-    else if (activeCardFilter === 'SR') {
-        tableFiltered = tableFiltered.filter(s => s.type === 'SR' && s.activities.length > 0);
-        tableFiltered.sort((a, b) => b.activities.length - a.activities.length);
-    }
-    else if (activeCardFilter === 'SM') {
-        tableFiltered = tableFiltered.filter(s => s.type === 'SM' && s.activities.length > 0);
-        tableFiltered.sort((a, b) => b.activities.length - a.activities.length);
-    }
-    else if (activeCardFilter === 'TOTAL_ACTS') {
-        tableFiltered = tableFiltered.filter(s => s.activities.length > 0);
-        tableFiltered.sort((a, b) => b.activities.length - a.activities.length);
-    }
-    else if (activeCardFilter === 'CURRENT') {
         tableFiltered = tableFiltered.filter(s => (s.scores[yearCurrent] || 0) > 0);
-        tableFiltered.sort((a, b) => b.scores[yearCurrent] - a.scores[yearCurrent]);
+        tableFiltered.sort((a, b) => (b.scores[yearCurrent] || 0) - (a.scores[yearCurrent] || 0));
+    } 
+    else if (activeCardFilter === 'TOTAL_ACTS') {
+        tableFiltered = tableFiltered.filter(s => (s.scores[yearCurrent] || 0) > 0);
+        tableFiltered.sort((a, b) => (b.scores[yearCurrent] || 0) - (a.scores[yearCurrent] || 0));
     }
     else if (activeCardFilter === 'TRANSFORM') {
         tableFiltered = tableFiltered.filter(s => (s.scores[yearCurrent] || 0) > (s.scores[yearPrev] || 0));
         tableFiltered.sort((a, b) => {
-            const gapA = (a.scores[yearCurrent] - a.scores[yearPrev]);
-            const gapB = (b.scores[yearCurrent] - b.scores[yearPrev]);
+            const gapA = ((a.scores[yearCurrent] || 0) - (a.scores[yearPrev] || 0));
+            const gapB = ((b.scores[yearCurrent] || 0) - (b.scores[yearPrev] || 0));
             return gapB - gapA;
         });
     }
     else if (activeCardFilter === 'ZERO') {
-        tableFiltered = tableFiltered.filter(s => s.activities.length === 0);
+        tableFiltered = tableFiltered.filter(s => (s.scores[yearCurrent] || 0) === 0);
         tableFiltered.sort((a, b) => a.nama.localeCompare(b.nama));
     }
     else {
-        // Lalai: Susun berdasarkan skor tahun semasa tertinggi
         tableFiltered.sort((a, b) => (b.scores[yearCurrent] || 0) - (a.scores[yearCurrent] || 0));
     }
 
     filteredDataForCSV = tableFiltered; 
     renderTable(tableFiltered);
-}
+};
 
 function renderTable(dataList) {
     const tbody = document.getElementById('comparisonTableBody');
@@ -484,8 +488,7 @@ function renderTable(dataList) {
     dataList.forEach(s => {
         const sCurr = s.scores[yearCurrent] || 0;
         const sPrev = s.scores[yearPrev] || 0;
-        const totalActs = s.activities.length;
-        const rowClass = totalActs === 0 ? 'bg-red-50/30' : 'bg-white';
+        const rowClass = sCurr === 0 ? 'bg-red-50/30' : 'bg-white';
 
         const tr = document.createElement('tr');
         tr.className = `${rowClass} border-b border-slate-50 hover:bg-indigo-50/50 transition group`;
@@ -522,9 +525,12 @@ function renderTable(dataList) {
         tdTrend.className = 'px-6 py-3 text-center';
         const badge = document.createElement('span');
         
-        if (totalActs === 0) {
+        if (sCurr === 0 && sPrev === 0) {
             badge.className = 'inline-flex items-center gap-1 bg-red-50 text-red-600 text-[10px] px-2 py-1 rounded font-bold border border-red-100';
             badge.textContent = 'SIFAR';
+        } else if (sCurr === 0 && sPrev > 0) {
+            badge.className = 'inline-flex items-center gap-1 bg-red-50 text-red-600 text-[10px] px-2 py-1 rounded font-bold border border-red-100';
+            badge.textContent = `SIFAR ${yearCurrent}`;
         } else if (sCurr > sPrev) {
             badge.className = 'inline-flex items-center gap-1 bg-green-50 text-green-700 text-[10px] px-2 py-1 rounded font-bold border border-green-200';
             const upIcon = document.createElement('i');
@@ -643,7 +649,8 @@ window.downloadCSV = function() {
         const sCurr = s.scores[yearCurrent] || 0;
         const sPrev = s.scores[yearPrev] || 0;
         let status = "KEKAL";
-        if(s.activities.length === 0) status = "SIFAR";
+        if (sCurr === 0 && sPrev === 0) status = "SIFAR";
+        else if (sCurr === 0 && sPrev > 0) status = `SIFAR ${yearCurrent}`;
         else if(sCurr > sPrev) status = "NAIK";
         else if(sCurr < sPrev) status = "TURUN";
 
@@ -655,7 +662,7 @@ window.downloadCSV = function() {
     try {
         const link = document.createElement("a");
         link.href = url;
-        const fileName = `Analisa_PPPDM_${activeCardFilter}_${new Date().toISOString().slice(0,10)}.csv`;
+        const fileName = `Analisa_PPPDM_${activeJenisFilter}_${activeCardFilter}_${new Date().toISOString().slice(0,10)}.csv`;
         link.download = fileName;
         link.style.display = "none";
         document.body.appendChild(link);
