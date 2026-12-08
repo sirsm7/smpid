@@ -24,6 +24,9 @@ let activeCardFilter = 'ALL';
 let activeJenisFilter = 'ALL';
 let yearCurrent = new Date().getFullYear();
 let yearPrev = yearCurrent - 1;
+let availableYears = [yearCurrent];
+let hasUserSelectedYear = false;
+let activeDetailSchoolKod = null;
 let validSchoolsList = [];
 let pppdmProgramsList = [];
 let selectedBulkSchoolCodes = new Set();
@@ -133,10 +136,22 @@ async function fetchData() {
             .sort((a, b) => String(a.nama_sekolah || a.kod_sekolah).localeCompare(String(b.nama_sekolah || b.kod_sekolah)));
         
         const data = analisaDataRaw;
+        const calYear = new Date().getFullYear();
+        const yearSet = new Set([calYear]);
+        (data || []).forEach(row => {
+            const yr = Number(row && row.tahun);
+            if (!Number.isNaN(yr) && yr > 0) {
+                yearSet.add(yr);
+            }
+        });
+        availableYears = [...yearSet].sort((a, b) => b - a);
 
-        yearCurrent = new Date().getFullYear();
+        if (!hasUserSelectedYear || !availableYears.includes(yearCurrent)) {
+            yearCurrent = availableYears.includes(calYear) ? calYear : availableYears[0];
+        }
         yearPrev = yearCurrent - 1;
 
+        populateTahunAnalisaFilter();
         updateYearLabels();
         processData(data);
         populateDaerahFilter();
@@ -179,6 +194,51 @@ function updateYearLabels() {
         if (el) el.textContent = text;
     }
 }
+
+function populateTahunAnalisaFilter() {
+    const calYear = new Date().getFullYear();
+    const selectIds = ['filterTahunPppdm', 'filterProgramTahun'];
+
+    selectIds.forEach(selectId => {
+        const select = document.getElementById(selectId);
+        if (!select) return;
+        clearElement(select);
+
+        const fragment = document.createDocumentFragment();
+        availableYears.forEach(yr => {
+            const opt = document.createElement('option');
+            opt.value = String(yr);
+            opt.textContent = yr === calYear ? `TAHUN ${yr} (SEMASA)` : `TAHUN ${yr}`;
+            fragment.appendChild(opt);
+        });
+        select.appendChild(fragment);
+        select.value = String(yearCurrent);
+    });
+}
+
+window.setTahunAnalisa = function(tahunVal) {
+    const parsedYear = parseInt(tahunVal, 10);
+    if (Number.isNaN(parsedYear)) return;
+
+    hasUserSelectedYear = true;
+    yearCurrent = parsedYear;
+    yearPrev = yearCurrent - 1;
+
+    ['filterTahunPppdm', 'filterProgramTahun'].forEach(selectId => {
+        const select = document.getElementById(selectId);
+        if (select && select.value !== String(yearCurrent)) {
+            select.value = String(yearCurrent);
+        }
+    });
+
+    updateYearLabels();
+    window.setCardFilter(activeCardFilter);
+
+    const detailCard = document.getElementById('schoolDetailCard');
+    if (detailCard && !detailCard.classList.contains('hidden') && activeDetailSchoolKod && processedSchools[activeDetailSchoolKod]) {
+        populateDetailCard(processedSchools[activeDetailSchoolKod]);
+    }
+};
 
 // 2. PROSES DATA INDUK (SEKOLAH & AKTIVITI)
 function processData(rawData) {
@@ -682,6 +742,7 @@ window.viewSchoolDetail = function(kod) {
 }
 
 function populateDetailCard(school) {
+    activeDetailSchoolKod = school.kod;
     document.getElementById('schoolDetailCard').classList.remove('hidden');
     
     document.getElementById('detailKod').innerText = school.kod;
@@ -694,7 +755,7 @@ function populateDetailCard(school) {
     const list = document.getElementById('activityList');
     clearElement(list);
 
-    const sortedActs = school.activities.sort((a,b) => b.tahun - a.tahun);
+    const sortedActs = [...school.activities].sort((a, b) => b.tahun - a.tahun);
 
     if (sortedActs.length === 0) {
         const emptyBox = document.createElement('div');
@@ -729,6 +790,7 @@ function populateDetailCard(school) {
 }
 
 window.closeDetail = function() {
+    activeDetailSchoolKod = null;
     document.getElementById('schoolDetailCard').classList.add('hidden');
 }
 
