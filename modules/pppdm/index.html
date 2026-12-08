@@ -17,11 +17,11 @@
     <script type="module" src="/js/core/db.js?v=2026.5"></script>
     <script type="module" src="/js/core/auth.guard.js?v=2026.1"></script>
 
-    <link rel="stylesheet" href="/modules/pppdm/style.css?v=2026.3">
+    <link rel="stylesheet" href="/modules/pppdm/style.css?v=2026.4">
     <link rel="icon" type="image/png" href="/icoppdag.png">
     <meta name="theme-color" content="#4f46e5">
 </head>
-<body class="text-slate-800 min-h-dvh flex flex-col overflow-x-hidden">
+<body class="text-slate-800 min-h-dvh flex flex-col overflow-x-hidden uppercase">
 
     <nav class="bg-white border-b border-slate-200 z-50 flex-none shadow-sm sticky top-0">
         <div class="max-w-7xl mx-auto px-4">
@@ -29,12 +29,12 @@
                 <div class="flex items-center gap-3 min-w-0">
                     <img src="/icoppdag.png" class="h-9 w-auto shrink-0" alt="Logo">
                     <div class="leading-tight">
-                        <h1 class="font-bold text-slate-900 text-lg">Analisa PPPDM</h1>
+                        <h1 class="font-bold text-slate-900 text-lg uppercase">Analisa PPPDM</h1>
                         <p class="text-[10px] text-slate-500 uppercase font-bold tracking-wider">Unit Sumber Teknologi Pendidikan</p>
                     </div>
                 </div>
                 <div class="flex items-center">
-                    <button type="button" onclick="kembaliKePortal()" class="min-h-[44px] flex items-center gap-2 px-4 py-2 text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition border border-slate-200">
+                    <button type="button" onclick="kembaliKePortal()" class="min-h-[44px] flex items-center gap-2 px-4 py-2 text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition border border-slate-200 uppercase">
                         <i class="fas fa-arrow-left"></i> <span class="hidden sm:inline">Portal Utama</span>
                     </button>
                 </div>
@@ -45,15 +45,14 @@
     <div class="flex-grow overflow-y-auto custom-scrollbar bg-slate-50 min-h-dvh pb-20">
         <main class="max-w-7xl mx-auto px-4 py-6">
 
-            <!-- TAB NAVIGASI UTAMA -->
             <div class="flex space-x-1 bg-white p-1 rounded-xl shadow-sm border border-slate-200 mb-6 sticky top-2 z-40 mx-auto max-w-xl">
-                <button onclick="switchTab('analisa')" id="btn-analisa" class="tab-btn active flex-1 py-2.5 text-xs md:text-sm font-bold rounded-lg text-center">
+                <button type="button" onclick="switchTab('analisa')" id="btn-analisa" class="tab-btn active flex-1 min-h-[44px] py-2.5 text-xs md:text-sm font-bold rounded-lg text-center uppercase">
                     <i class="fas fa-chart-pie me-1 md:me-2"></i> Analisa
                 </button>
-                <button onclick="switchTab('semakan')" id="btn-semakan" class="tab-btn flex-1 py-2.5 text-xs md:text-sm font-bold rounded-lg text-center">
+                <button type="button" onclick="switchTab('semakan')" id="btn-semakan" class="tab-btn flex-1 min-h-[44px] py-2.5 text-xs md:text-sm font-bold rounded-lg text-center uppercase">
                     <i class="fas fa-search me-1 md:me-2"></i> Semakan
                 </button>
-                <button onclick="switchTab('program')" id="btn-program" class="tab-btn flex-1 py-2.5 text-xs md:text-sm font-bold rounded-lg text-center">
+                <button type="button" onclick="switchTab('program')" id="btn-program" class="tab-btn flex-1 min-h-[44px] py-2.5 text-xs md:text-sm font-bold rounded-lg text-center uppercase">
                     <i class="fas fa-list-ol me-1 md:me-2"></i> Program
                 </button>
             </div>
@@ -65,14 +64,14 @@
                     </div>
                     <div class="min-w-0">
                         <span class="text-[10px] font-black uppercase tracking-widest text-indigo-300 block">Mod Pentadbir PPPDM</span>
-                        <p class="text-xs font-semibold text-slate-200 truncate">Pengurusan Pertandingan &amp; Penyertaan Tahun <span id="lblAdminPppdmYear" class="font-black text-amber-300">-</span></p>
+                        <p class="text-xs font-semibold text-slate-200 truncate uppercase">Pengurusan Pertandingan &amp; Penyertaan Tahun <span id="lblAdminPppdmYear" class="font-black text-amber-300">-</span></p>
                     </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 w-full md:w-auto">
-                    <button type="button" onclick="openModalPppdmProgram()" class="flex-1 md:flex-none min-h-[44px] px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition flex items-center justify-center gap-2 shadow-sm border border-indigo-400/30">
+                    <button type="button" onclick="openModalPppdmProgram()" class="flex-1 md:flex-none min-h-[44px] px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold uppercase transition flex items-center justify-center gap-2 shadow-sm border border-indigo-400/30">
                         <i class="fas fa-trophy"></i> Pertandingan Baharu
                     </button>
-                    <button type="button" onclick="openModalPppdmPenyertaan()" class="flex-1 md:flex-none min-h-[44px] px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition flex items-center justify-center gap-2 shadow-sm border border-emerald-400/30">
+                    <button type="button" onclick="openModalPppdmPenyertaan()" class="flex-1 md:flex-none min-h-[44px] px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold uppercase transition flex items-center justify-center gap-2 shadow-sm border border-emerald-400/30">
                         <i class="fas fa-users-cog"></i> Penyertaan Pukal
                     </button>
                 </div>
@@ -86,13 +85,13 @@
                         </span>
                         <div class="min-w-0">
                             <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Kategori Institusi &amp; Tahun</span>
-                            <span class="text-xs font-bold text-slate-700">Analisa Tahun <span id="badgeCurrentYearFilter" class="text-indigo-600 font-black">-</span></span>
+                            <span class="text-xs font-bold text-slate-700 uppercase">Analisa Tahun <span id="badgeCurrentYearFilter" class="text-indigo-600 font-black">-</span></span>
                         </div>
                     </div>
                     <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-auto">
                         <div class="relative w-full sm:w-44">
                             <i class="far fa-calendar-alt absolute left-3.5 top-1/2 -translate-y-1/2 text-indigo-500 text-xs pointer-events-none"></i>
-                            <select id="filterTahunPppdm" aria-label="Pilih Tahun Analisa" onchange="setTahunAnalisa(this.value)" class="w-full min-h-[44px] pl-9 pr-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50/60 text-indigo-900 text-xs font-black outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 cursor-pointer">
+                            <select id="filterTahunPppdm" aria-label="Pilih Tahun Analisa" onchange="setTahunAnalisa(this.value)" class="w-full min-h-[44px] pl-9 pr-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50/60 text-indigo-900 text-xs font-black uppercase outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 cursor-pointer">
                                 <option value="">MEMUATKAN TAHUN...</option>
                             </select>
                         </div>
@@ -191,13 +190,13 @@
                             Status: <span id="displayFilterStatus" class="uppercase text-blue-600 font-extrabold ml-1">SEMUA SEKOLAH</span>
                         </h3>
                         <div class="flex gap-2 w-full md:w-auto">
-                            <select id="filterDaerah" class="hidden min-h-[44px] text-xs font-bold p-2.5 rounded-lg border border-slate-300 bg-white shadow-sm outline-none w-full md:w-40 focus:ring-2 focus:ring-blue-500" onchange="applyFilters()">
+                            <select id="filterDaerah" class="hidden min-h-[44px] text-xs font-bold uppercase p-2.5 rounded-lg border border-slate-300 bg-white shadow-sm outline-none w-full md:w-40 focus:ring-2 focus:ring-blue-500" onchange="applyFilters()">
                                 <option value="ALL">SEMUA DAERAH</option>
                             </select>
-                            <select id="filterParlimen" class="min-h-[44px] text-xs font-bold p-2.5 rounded-lg border border-slate-300 bg-white shadow-sm outline-none w-full md:w-40 focus:ring-2 focus:ring-blue-500" onchange="applyFilters()">
+                            <select id="filterParlimen" class="min-h-[44px] text-xs font-bold uppercase p-2.5 rounded-lg border border-slate-300 bg-white shadow-sm outline-none w-full md:w-40 focus:ring-2 focus:ring-blue-500" onchange="applyFilters()">
                                 <option value="ALL">SEMUA PARLIMEN</option>
                             </select>
-                            <button type="button" onclick="downloadCSV()" class="min-h-[44px] bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 shadow-sm whitespace-nowrap">
+                            <button type="button" onclick="downloadCSV()" class="min-h-[44px] bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg text-xs font-bold uppercase transition flex items-center gap-2 shadow-sm whitespace-nowrap">
                                 <i class="fas fa-download"></i> CSV
                             </button>
                         </div>
@@ -226,28 +225,27 @@
                 </div>
             </div>
 
-            <!-- VIEW 2: SEMAKAN -->
             <div id="view-semakan" class="hidden fade-in max-w-3xl mx-auto">
                 <div class="glass-card p-8 mb-6 text-center">
-                    <h3 class="text-xl font-bold mb-2 text-slate-800">Semakan Profil Digital</h3>
-                    <p class="text-sm text-slate-500 mb-6">Cari sekolah untuk melihat sejarah penyertaan penuh.</p>
+                    <h3 class="text-xl font-bold mb-2 text-slate-800 uppercase">Semakan Profil Digital</h3>
+                    <p class="text-sm text-slate-500 mb-6 uppercase">Cari sekolah untuk melihat sejarah penyertaan penuh.</p>
                     <div class="relative max-w-xl mx-auto">
-                        <input type="text" id="searchBoxDetail" placeholder="Taip nama sekolah atau kod..." 
-                               class="w-full pl-12 pr-4 py-4 rounded-xl border-2 border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 outline-none transition-all font-bold text-lg shadow-sm"
-                               oninput="handleSearch(this.value)">
+                        <input type="text" id="searchBoxDetail" placeholder="TAIP NAMA SEKOLAH ATAU KOD..." 
+                               class="w-full min-h-[44px] pl-12 pr-4 py-4 rounded-xl border-2 border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 outline-none transition-all font-bold text-lg uppercase shadow-sm"
+                               oninput="this.value = this.value.toUpperCase(); handleSearch(this.value)">
                         <i class="fas fa-search absolute left-5 top-5 text-slate-400 text-lg"></i>
                     </div>
-                    <div id="searchResults" class="mt-2 hidden bg-white border border-slate-200 rounded-xl shadow-xl max-h-60 overflow-y-auto divide-y divide-slate-100 absolute w-full left-0 right-0 mx-auto max-w-xl z-50 text-left"></div>
+                    <div id="searchResults" class="mt-2 hidden bg-white border border-slate-200 rounded-xl shadow-xl max-h-60 overflow-y-auto divide-y divide-slate-100 absolute w-full left-0 right-0 mx-auto max-w-xl z-50 text-left uppercase"></div>
                 </div>
 
                 <div id="schoolDetailCard" class="hidden glass-card overflow-hidden border-t-4 border-indigo-500 fade-in">
                     <div class="p-6 bg-slate-50 border-b border-slate-100 flex justify-between items-start">
                         <div>
                             <span id="detailKod" class="bg-slate-800 text-white text-[10px] px-2 py-1 rounded font-bold uppercase tracking-wider">KOD</span>
-                            <h2 id="detailNama" class="text-xl font-bold text-slate-900 mt-2 leading-tight">Nama Sekolah</h2>
-                            <p class="text-sm text-slate-500 mt-1 font-medium"><i class="fas fa-map-marker-alt me-1 text-red-500"></i> <span id="txtParlimen">Lokasi</span></p>
+                            <h2 id="detailNama" class="text-xl font-bold text-slate-900 mt-2 leading-tight uppercase">Nama Sekolah</h2>
+                            <p class="text-sm text-slate-500 mt-1 font-medium uppercase"><i class="fas fa-map-marker-alt me-1 text-red-500"></i> <span id="txtParlimen">Lokasi</span></p>
                         </div>
-                        <button onclick="closeDetail()" class="text-slate-300 hover:text-red-500 transition p-2">
+                        <button type="button" onclick="closeDetail()" class="min-w-[44px] min-h-[44px] text-slate-300 hover:text-red-500 transition p-2">
                             <i class="fas fa-times-circle text-2xl"></i>
                         </button>
                     </div>
@@ -265,24 +263,23 @@
                         <h4 class="font-bold text-xs text-slate-400 uppercase tracking-widest mb-4 flex items-center gap-2">
                             <i class="fas fa-history text-indigo-500"></i> Sejarah Penyertaan
                         </h4>
-                        <div id="activityList" class="space-y-2 max-h-60 overflow-y-auto custom-scrollbar pr-2"></div>
+                        <div id="activityList" class="space-y-2 max-h-60 overflow-y-auto custom-scrollbar pr-2 uppercase"></div>
                     </div>
                 </div>
             </div>
 
-            <!-- VIEW 3: PROGRAM -->
             <div id="view-program" class="hidden fade-in space-y-6">
                 <div class="glass-card overflow-hidden">
                     <div class="px-6 py-4 border-b border-slate-100 flex flex-col md:flex-row justify-between items-center bg-slate-50 gap-4">
-                        <h3 class="font-bold text-slate-800 flex items-center gap-2 text-sm">
+                        <h3 class="font-bold text-slate-800 flex items-center gap-2 text-sm uppercase">
                             <div class="p-2 bg-purple-100 rounded-lg text-purple-600"><i class="fas fa-trophy"></i></div>
                             Analisa Kekerapan Penyertaan Mengikut Program
                         </h3>
                         <div class="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
-                            <select id="filterProgramTahun" aria-label="Pilih Tahun Analisa Program" onchange="setTahunAnalisa(this.value)" class="min-h-[44px] text-xs font-black px-3 py-2 rounded-lg border border-purple-200 bg-purple-50/50 text-purple-900 shadow-sm outline-none w-full sm:w-44 focus:ring-2 focus:ring-purple-500">
+                            <select id="filterProgramTahun" aria-label="Pilih Tahun Analisa Program" onchange="setTahunAnalisa(this.value)" class="min-h-[44px] text-xs font-black uppercase px-3 py-2 rounded-lg border border-purple-200 bg-purple-50/50 text-purple-900 shadow-sm outline-none w-full sm:w-44 focus:ring-2 focus:ring-purple-500">
                                 <option value="">MEMUATKAN TAHUN...</option>
                             </select>
-                            <select id="filterProgramJenis" aria-label="Tapis Kategori Sekolah Program" onchange="setJenisSekolahFilter(this.value)" class="min-h-[44px] text-xs font-bold px-3 py-2 rounded-lg border border-slate-300 bg-white shadow-sm outline-none w-full sm:w-52 focus:ring-2 focus:ring-purple-500">
+                            <select id="filterProgramJenis" aria-label="Tapis Kategori Sekolah Program" onchange="setJenisSekolahFilter(this.value)" class="min-h-[44px] text-xs font-bold uppercase px-3 py-2 rounded-lg border border-slate-300 bg-white shadow-sm outline-none w-full sm:w-52 focus:ring-2 focus:ring-purple-500">
                                 <option value="ALL">SEMUA SEKOLAH (SR &amp; SM)</option>
                                 <option value="SM">SEKOLAH MENENGAH (SM)</option>
                                 <option value="SR">SEKOLAH RENDAH (SR)</option>
@@ -369,7 +366,7 @@
                                             <th class="px-4 py-2.5 text-center">Status</th>
                                         </tr>
                                     </thead>
-                                    <tbody id="tbodySenaraiProgramAdmin" class="divide-y divide-slate-100 bg-white"></tbody>
+                                    <tbody id="tbodySenaraiProgramAdmin" class="divide-y divide-slate-100 bg-white uppercase"></tbody>
                                 </table>
                             </div>
                         </div>
@@ -391,21 +388,21 @@
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200">
                             <div>
                                 <label for="selectTahunPenyertaanPppdm" class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Tahun Penyertaan</label>
-                                <select id="selectTahunPenyertaanPppdm" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-black bg-white outline-none focus:border-emerald-500"></select>
+                                <select id="selectTahunPenyertaanPppdm" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-black uppercase bg-white outline-none focus:border-emerald-500"></select>
                             </div>
                             <div class="md:col-span-2">
                                 <label for="selectProgramPenyertaanPppdm" class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Pertandingan / Program</label>
-                                <select id="selectProgramPenyertaanPppdm" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white outline-none focus:border-emerald-500">
+                                <select id="selectProgramPenyertaanPppdm" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold uppercase bg-white outline-none focus:border-emerald-500">
                                     <option value="">-- PILIH PERTANDINGAN --</option>
                                 </select>
                             </div>
                         </div>
 
                         <div class="flex bg-slate-100 p-1 rounded-xl border border-slate-200">
-                            <button type="button" id="btnModePppdmChecklist" onclick="switchPppdmBulkMode('checklist')" class="flex-1 min-h-[44px] px-4 py-2 rounded-lg text-xs font-black bg-white text-emerald-700 shadow-sm transition">
+                            <button type="button" id="btnModePppdmChecklist" onclick="switchPppdmBulkMode('checklist')" class="flex-1 min-h-[44px] px-4 py-2 rounded-lg text-xs font-black uppercase bg-white text-emerald-700 shadow-sm transition">
                                 <i class="fas fa-check-square mr-1.5"></i> Pilih Banyak Sekolah
                             </button>
-                            <button type="button" id="btnModePppdmCsv" onclick="switchPppdmBulkMode('csv')" class="flex-1 min-h-[44px] px-4 py-2 rounded-lg text-xs font-bold text-slate-500 hover:text-emerald-700 transition">
+                            <button type="button" id="btnModePppdmCsv" onclick="switchPppdmBulkMode('csv')" class="flex-1 min-h-[44px] px-4 py-2 rounded-lg text-xs font-bold uppercase text-slate-500 hover:text-emerald-700 transition">
                                 <i class="fas fa-file-csv mr-1.5"></i> Muat Naik CSV Pukal
                             </button>
                         </div>
@@ -414,27 +411,27 @@
                             <div class="flex flex-col sm:flex-row gap-2">
                                 <div class="relative flex-1">
                                     <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-                                    <input type="text" id="searchSekolahBulkPppdm" oninput="renderBulkSchoolChecklist()" placeholder="Cari kod atau nama sekolah..." class="w-full min-h-[44px] pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold outline-none focus:border-emerald-500">
+                                    <input type="text" id="searchSekolahBulkPppdm" oninput="this.value = this.value.toUpperCase(); renderBulkSchoolChecklist()" placeholder="CARI KOD ATAU NAMA SEKOLAH..." class="w-full min-h-[44px] pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold uppercase outline-none focus:border-emerald-500">
                                 </div>
-                                <select id="filterDaerahBulkPppdm" onchange="renderBulkSchoolChecklist()" class="hidden min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white outline-none focus:border-emerald-500">
+                                <select id="filterDaerahBulkPppdm" onchange="renderBulkSchoolChecklist()" class="hidden min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold uppercase bg-white outline-none focus:border-emerald-500">
                                     <option value="ALL">SEMUA DAERAH</option>
                                 </select>
-                                <select id="filterJenisBulkPppdm" onchange="renderBulkSchoolChecklist()" class="min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white outline-none focus:border-emerald-500">
+                                <select id="filterJenisBulkPppdm" onchange="renderBulkSchoolChecklist()" class="min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold uppercase bg-white outline-none focus:border-emerald-500">
                                     <option value="ALL">SEMUA JENIS (SR &amp; SM)</option>
                                     <option value="SR">SEKOLAH RENDAH (SR)</option>
                                     <option value="SM">SEKOLAH MENENGAH (SM)</option>
                                 </select>
-                                <button type="button" onclick="toggleSelectVisibleBulkSchools()" class="min-h-[44px] px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold transition whitespace-nowrap">
+                                <button type="button" onclick="toggleSelectVisibleBulkSchools()" class="min-h-[44px] px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold uppercase transition whitespace-nowrap">
                                     Tandakan Semua Paparan
                                 </button>
                             </div>
 
                             <div class="flex items-center justify-between text-xs px-1">
-                                <span class="text-slate-500 font-medium">Tandakan sekolah yang menyertai pertandingan ini:</span>
-                                <span class="font-black text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200"><span id="countSelectedBulkSchools">0</span> Sekolah Dipilih</span>
+                                <span class="text-slate-500 font-medium uppercase">Tandakan sekolah yang menyertai pertandingan ini:</span>
+                                <span class="font-black uppercase text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200"><span id="countSelectedBulkSchools">0</span> Sekolah Dipilih</span>
                             </div>
 
-                            <div id="bulkSchoolChecklistGrid" class="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-64 overflow-y-auto p-3 bg-slate-50 rounded-2xl border border-slate-200 custom-scrollbar"></div>
+                            <div id="bulkSchoolChecklistGrid" class="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-64 overflow-y-auto p-3 bg-slate-50 rounded-2xl border border-slate-200 custom-scrollbar uppercase"></div>
 
                             <div class="flex justify-end pt-2">
                                 <button type="button" id="btnSimpanBulkChecklist" onclick="simpanPenyertaanChecklistPukal()" class="min-h-[44px] px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black uppercase tracking-wider shadow-lg transition flex items-center gap-2">
@@ -476,7 +473,7 @@
                                                 <th class="px-3 py-2 text-center">Status</th>
                                             </tr>
                                         </thead>
-                                        <tbody id="tbodyPppdmCsvPreview" class="divide-y divide-slate-100 bg-white"></tbody>
+                                        <tbody id="tbodyPppdmCsvPreview" class="divide-y divide-slate-100 bg-white uppercase"></tbody>
                                     </table>
                                 </div>
                             </div>
@@ -488,7 +485,7 @@
         </main>
     </div>
 
-    <script type="module" src="/modules/pppdm/script.js?v=2026.6"></script>
+    <script type="module" src="/modules/pppdm/script.js?v=2026.7"></script>
 
     <script>
         const referrer = document.referrer || '';

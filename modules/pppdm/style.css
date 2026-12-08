@@ -4,7 +4,8 @@
 
 body { 
     font-family: 'Inter', sans-serif; 
-    background-color: #f1f5f9; /* Slate-100 */
+    background-color: #f1f5f9;
+    text-transform: uppercase;
 }
 
 /* ANIMASI MASUK (Smooth Loading) */
@@ -90,4 +91,42 @@ body {
 /* RESPONSIVE TABLE FIX */
 table th {
     white-space: nowrap;
+}
+
+body input,
+body select,
+body textarea,
+body button,
+body option,
+body table,
+body th,
+body td,
+body label,
+body span,
+body p,
+body h1,
+body h2,
+body h3,
+body h4,
+body small,
+body div,
+.swal2-popup {
+    text-transform: uppercase;
+}
+
+body input::placeholder,
+body textarea::placeholder,
+.swal2-input::placeholder,
+.swal2-textarea::placeholder {
+    text-transform: uppercase;
+}
+
+.fa,
+.fas,
+.far,
+.fab,
+.fa-solid,
+.fa-regular,
+.fa-brands {
+    text-transform: none !important;
 }

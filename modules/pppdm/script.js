@@ -42,11 +42,16 @@ function clearElement(el) {
     }
 }
 
+function toUpperText(val, fallback = '') {
+    const str = val !== null && val !== undefined ? String(val).trim() : '';
+    return (str || fallback).toUpperCase();
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
     await envReady;
     db = (await initDatabaseClient()) || getDatabaseClient();
     if (!db) {
-        Swal.fire("Ralat Sistem", "Gagal menyambung ke pangkalan data. Sila muat semula.", "error");
+        Swal.fire("RALAT SISTEM", "GAGAL MENYAMBUNG KE PANGKALAN DATA. SILA MUAT SEMULA.", "error");
         return;
     }
     initAdminPppdmAccess();
@@ -166,7 +171,7 @@ async function fetchData() {
             const td = document.createElement('td');
             td.colSpan = 6;
             td.className = 'p-8 text-center text-red-500 font-bold';
-            td.textContent = 'Ralat memuatkan data. Sila semak sambungan internet.';
+            td.textContent = 'RALAT MEMUATKAN DATA. SILA SEMAK SAMBUNGAN INTERNET.';
             tr.appendChild(td);
             tableBody.appendChild(tr);
         }
@@ -176,22 +181,22 @@ async function fetchData() {
 function updateYearLabels() {
     const ids = {
         'badgeCurrentYearFilter': String(yearCurrent),
-        'header-year-curr': `${yearCurrent} (Terkini)`,
-        'header-year-prev': `${yearPrev} (Terdahulu)`,
+        'header-year-curr': `${yearCurrent} (TERKINI)`,
+        'header-year-prev': `${yearPrev} (TERDAHULU)`,
         'label-year-active': String(yearCurrent),
         'label-year-acts': String(yearCurrent),
         'label-year-trans': String(yearCurrent),
         'label-year-zero': String(yearCurrent),
-        'detail-lbl-curr': `Tahun ${yearCurrent}`,
-        'detail-lbl-prev': `Tahun ${yearPrev}`,
-        'header-prog-curr': `Tahun ${yearCurrent}`,
-        'header-prog-prev': `Tahun ${yearPrev}`,
+        'detail-lbl-curr': `TAHUN ${yearCurrent}`,
+        'detail-lbl-prev': `TAHUN ${yearPrev}`,
+        'header-prog-curr': `TAHUN ${yearCurrent}`,
+        'header-prog-prev': `TAHUN ${yearPrev}`,
         'lblAdminPppdmYear': String(yearCurrent)
     };
 
     for (const [id, text] of Object.entries(ids)) {
         const el = document.getElementById(id);
-        if (el) el.textContent = text;
+        if (el) el.textContent = toUpperText(text);
     }
 }
 
@@ -254,25 +259,25 @@ function processData(rawData) {
 
         if (!processedSchools[row.kod_sekolah]) {
             processedSchools[row.kod_sekolah] = {
-                kod: row.kod_sekolah,
-                nama: row.nama_sekolah,
-                parlimen: row.parlimen || "LAIN-LAIN",
-                type: sType, 
-                daerah: sDaerah,
-                scores: {}, 
+                kod: toUpperText(row.kod_sekolah),
+                nama: toUpperText(row.nama_sekolah, row.kod_sekolah),
+                parlimen: toUpperText(row.parlimen, 'LAIN-LAIN'),
+                type: sType,
+                daerah: toUpperText(sDaerah, 'TIADA REKOD'),
+                scores: {},
                 activities: []
             };
             processedSchools[row.kod_sekolah].scores[yearCurrent] = 0;
             processedSchools[row.kod_sekolah].scores[yearPrev] = 0;
         }
-        
+
         if (row.nama_program) {
             if (row.tahun) {
                 processedSchools[row.kod_sekolah].scores[row.tahun] = (processedSchools[row.kod_sekolah].scores[row.tahun] || 0) + 1;
             }
             processedSchools[row.kod_sekolah].activities.push({
                 tahun: row.tahun,
-                program: row.nama_program
+                program: toUpperText(row.nama_program)
             });
         }
     });
@@ -284,7 +289,7 @@ function processData(rawData) {
 function populateDaerahFilter() {
     const select = document.getElementById('filterDaerah');
     if(!select) return;
-    
+
     const userRole = localStorage.getItem(APP_CONFIG.SESSION.USER_ROLE);
     if (['SUPER_ADMIN', 'JPNMEL'].includes(userRole)) {
         select.classList.remove('hidden');
@@ -294,13 +299,13 @@ function populateDaerahFilter() {
         defaultOpt.value = 'ALL';
         defaultOpt.textContent = 'SEMUA DAERAH';
         fragment.appendChild(defaultOpt);
-        
+
         if (APP_CONFIG.PPD_MAPPING) {
             const uniqueDaerahs = [...new Set(Object.values(APP_CONFIG.PPD_MAPPING))].sort();
             uniqueDaerahs.forEach(d => {
                 const opt = document.createElement('option');
                 opt.value = d;
-                opt.textContent = d;
+                opt.textContent = toUpperText(d);
                 fragment.appendChild(opt);
             });
         }
@@ -313,21 +318,21 @@ function populateDaerahFilter() {
 function populateParlimenFilter() {
     const parlimenSet = new Set(globalData.map(s => s.parlimen));
     const parlimenArray = [...parlimenSet].sort();
-    
+
     const select = document.getElementById('filterParlimen');
     if(!select) return;
-    
+
     clearElement(select);
     const fragment = document.createDocumentFragment();
     const defaultOpt = document.createElement('option');
     defaultOpt.value = 'ALL';
     defaultOpt.textContent = 'SEMUA PARLIMEN';
     fragment.appendChild(defaultOpt);
-    
+
     parlimenArray.forEach(p => {
         const opt = document.createElement('option');
         opt.value = p;
-        opt.textContent = p;
+        opt.textContent = toUpperText(p);
         fragment.appendChild(opt);
     });
     select.appendChild(fragment);
@@ -369,10 +374,10 @@ function updateKPICards(dataList) {
     setTxt('kpi-zero', zeroCount);
 
     const subLabel = activeJenisFilter === 'SM'
-        ? 'Sekolah Menengah'
+        ? 'SEKOLAH MENENGAH'
         : activeJenisFilter === 'SR'
-            ? 'Sekolah Rendah'
-            : 'Populasi Semasa';
+            ? 'SEKOLAH RENDAH'
+            : 'POPULASI SEMASA';
     setTxt('kpi-all-sub', subLabel);
 
     setTxt('kpi-all-sr', `SR: ${allSr}`);
@@ -535,7 +540,7 @@ function renderTable(dataList) {
         icon.className = 'fas fa-folder-open text-4xl mb-3 opacity-30';
         const span = document.createElement('span');
         span.className = 'font-bold text-sm';
-        span.textContent = 'Tiada rekod sekolah dalam kategori ini.';
+        span.textContent = 'TIADA REKOD SEKOLAH DALAM KATEGORI INI.';
         box.appendChild(icon);
         box.appendChild(span);
         emptyTd.appendChild(box);
@@ -555,20 +560,20 @@ function renderTable(dataList) {
 
         const tdKod = document.createElement('td');
         tdKod.className = 'px-6 py-3 font-mono text-xs font-bold text-slate-500 group-hover:text-indigo-600';
-        tdKod.textContent = s.kod;
+        tdKod.textContent = toUpperText(s.kod);
 
         const tdNama = document.createElement('td');
         tdNama.className = 'px-6 py-3 font-bold text-slate-700 text-xs md:text-sm';
-        tdNama.appendChild(document.createTextNode(s.nama || '-'));
+        tdNama.appendChild(document.createTextNode(toUpperText(s.nama, '-')));
 
         const metaDiv = document.createElement('div');
         metaDiv.className = 'flex items-center gap-2 mt-0.5';
         const parlimenSpan = document.createElement('span');
         parlimenSpan.className = 'text-[9px] text-slate-400 uppercase tracking-wide font-semibold';
-        parlimenSpan.textContent = s.parlimen;
+        parlimenSpan.textContent = toUpperText(s.parlimen);
         const typeSpan = document.createElement('span');
         typeSpan.className = 'text-[9px] px-1.5 py-0.5 rounded border border-slate-200 bg-slate-50 text-slate-500 font-bold';
-        typeSpan.textContent = s.type;
+        typeSpan.textContent = toUpperText(s.type);
         metaDiv.appendChild(parlimenSpan);
         metaDiv.appendChild(typeSpan);
         tdNama.appendChild(metaDiv);
@@ -614,7 +619,7 @@ function renderTable(dataList) {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-slate-400 hover:text-indigo-600 hover:bg-white p-2 rounded-full transition shadow-sm border border-transparent hover:border-slate-200';
-        btn.title = 'Lihat Perincian';
+        btn.title = 'LIHAT PERINCIAN';
         const chevronIcon = document.createElement('i');
         chevronIcon.className = 'fas fa-chevron-right';
         btn.appendChild(chevronIcon);
@@ -637,7 +642,7 @@ function renderTable(dataList) {
 function renderProgramTable() {
     const tbody = document.getElementById('programTableBody');
     if(!tbody) return;
-    
+
     let progArray = Object.keys(programStats).map(name => {
         return {
             name: name,
@@ -650,13 +655,13 @@ function renderProgramTable() {
     progArray.sort((a, b) => b.totalCurr - a.totalCurr);
 
     clearElement(tbody);
-    
+
     if (progArray.length === 0) {
         const emptyTr = document.createElement('tr');
         const emptyTd = document.createElement('td');
         emptyTd.colSpan = 8;
         emptyTd.className = 'p-8 text-center text-slate-400';
-        emptyTd.textContent = 'Tiada rekod program direkodkan untuk saringan ini.';
+        emptyTd.textContent = 'TIADA REKOD PROGRAM DIREKODKAN UNTUK SARINGAN INI.';
         emptyTr.appendChild(emptyTd);
         tbody.appendChild(emptyTr);
         return;
@@ -665,15 +670,15 @@ function renderProgramTable() {
     const fragment = document.createDocumentFragment();
     progArray.forEach((prog, index) => {
         const sPrev = prog.stats[yearPrev] || { SR: 0, SM: 0, Total: 0 };
-        const sCurr = prog.stats[yearCurrent] || { SR: 0, SM: 0, Total: 0 }; 
-        
+        const sCurr = prog.stats[yearCurrent] || { SR: 0, SM: 0, Total: 0 };
+
         const rowClass = sCurr.Total === 0 ? 'bg-slate-50/70 opacity-75' : 'bg-white hover:bg-purple-50/30';
         const tr = document.createElement('tr');
         tr.className = `${rowClass} border-b border-slate-100 transition duration-200`;
 
         const cells = [
             { text: String(index + 1), cls: 'px-6 py-3 text-center text-xs font-bold text-slate-400' },
-            { text: prog.name, cls: 'px-6 py-3 font-bold text-slate-700 text-xs md:text-sm leading-snug' },
+            { text: toUpperText(prog.name), cls: 'px-6 py-3 font-bold text-slate-700 text-xs md:text-sm leading-snug' },
             { text: String(sPrev.SR), cls: 'px-3 py-3 text-center text-xs font-medium text-slate-500 bg-slate-50/50' },
             { text: String(sPrev.SM), cls: 'px-3 py-3 text-center text-xs font-medium text-slate-500 bg-slate-50/50' },
             { text: String(sPrev.Total), cls: 'px-3 py-3 text-center text-xs font-black text-slate-600 bg-slate-100/60' },
@@ -688,7 +693,7 @@ function renderProgramTable() {
             td.textContent = c.text;
             tr.appendChild(td);
         });
-        
+
         fragment.appendChild(tr);
     });
     tbody.appendChild(fragment);
@@ -696,16 +701,16 @@ function renderProgramTable() {
 
 window.downloadCSV = function() {
     if (!filteredDataForCSV || filteredDataForCSV.length === 0) {
-        Swal.fire("Tiada Data", "Sila pilih filter yang mempunyai data.", "info");
+        Swal.fire("TIADA DATA", "SILA PILIH FILTER YANG MEMPUNYAI DATA.", "info");
         return;
     }
 
     let csvContent = `KOD SEKOLAH,NAMA SEKOLAH,JENIS SEKOLAH,DAERAH,PARLIMEN,SKOR ${yearCurrent},SKOR ${yearPrev},JUMLAH AKTIVITI,STATUS\n`;
 
     filteredDataForCSV.forEach(s => {
-        const cleanNama = `"${s.nama.replace(/"/g, '""')}"`;
-        const cleanDaerah = `"${s.daerah || '-'}"`;
-        const cleanParlimen = `"${s.parlimen}"`;
+        const cleanNama = `"${toUpperText(s.nama).replace(/"/g, '""')}"`;
+        const cleanDaerah = `"${toUpperText(s.daerah, '-').replace(/"/g, '""')}"`;
+        const cleanParlimen = `"${toUpperText(s.parlimen).replace(/"/g, '""')}"`;
         const sCurr = s.scores[yearCurrent] || 0;
         const sPrev = s.scores[yearPrev] || 0;
         let status = "KEKAL";
@@ -744,13 +749,13 @@ window.viewSchoolDetail = function(kod) {
 function populateDetailCard(school) {
     activeDetailSchoolKod = school.kod;
     document.getElementById('schoolDetailCard').classList.remove('hidden');
-    
-    document.getElementById('detailKod').innerText = school.kod;
-    document.getElementById('detailNama').innerText = school.nama;
-    document.getElementById('txtParlimen').innerText = school.parlimen;
-    
-    document.getElementById('scoreCurr').innerText = school.scores[yearCurrent] || 0;
-    document.getElementById('scorePrev').innerText = school.scores[yearPrev] || 0;
+
+    document.getElementById('detailKod').textContent = toUpperText(school.kod);
+    document.getElementById('detailNama').textContent = toUpperText(school.nama);
+    document.getElementById('txtParlimen').textContent = toUpperText(school.parlimen);
+
+    document.getElementById('scoreCurr').textContent = String(school.scores[yearCurrent] || 0);
+    document.getElementById('scorePrev').textContent = String(school.scores[yearPrev] || 0);
 
     const list = document.getElementById('activityList');
     clearElement(list);
@@ -763,16 +768,16 @@ function populateDetailCard(school) {
         const warnIcon = document.createElement('i');
         warnIcon.className = 'fas fa-exclamation-circle mb-2 text-lg block';
         emptyBox.appendChild(warnIcon);
-        emptyBox.appendChild(document.createTextNode('Sekolah ini belum pernah menyertai sebarang program.'));
+        emptyBox.appendChild(document.createTextNode('SEKOLAH INI BELUM PERNAH MENYERTAI SEBARANG PROGRAM.'));
         list.appendChild(emptyBox);
     } else {
         const fragment = document.createDocumentFragment();
         sortedActs.forEach(act => {
             const isCurrent = act.tahun === yearCurrent;
-            const yearClass = isCurrent 
-                ? 'bg-green-600 text-white border-green-600' 
+            const yearClass = isCurrent
+                ? 'bg-green-600 text-white border-green-600'
                 : 'bg-slate-200 text-slate-600 border-slate-300';
-            
+
             const itemDiv = document.createElement('div');
             itemDiv.className = 'flex items-start gap-3 p-3 rounded-lg border border-slate-100 bg-white shadow-sm hover:shadow-md transition mb-2';
             const yearSpan = document.createElement('span');
@@ -780,7 +785,7 @@ function populateDetailCard(school) {
             yearSpan.textContent = String(act.tahun || '-');
             const progSpan = document.createElement('span');
             progSpan.className = 'text-xs font-semibold text-slate-700 leading-snug';
-            progSpan.textContent = act.program;
+            progSpan.textContent = toUpperText(act.program);
             itemDiv.appendChild(yearSpan);
             itemDiv.appendChild(progSpan);
             fragment.appendChild(itemDiv);
@@ -796,12 +801,16 @@ window.closeDetail = function() {
 
 window.handleSearch = function(query) {
     const resultBox = document.getElementById('searchResults');
-    if (query.length < 3) {
+    const searchInput = document.getElementById('searchBoxDetail');
+    const q = toUpperText(query);
+    if (searchInput && searchInput.value !== q) {
+        searchInput.value = q;
+    }
+    if (q.length < 3) {
         resultBox.classList.add('hidden');
         return;
     }
 
-    const q = query.toUpperCase();
     const matches = globalData.filter(s => s.nama.toUpperCase().includes(q) || s.kod.toUpperCase().includes(q)).slice(0, 6);
 
     clearElement(resultBox);
@@ -814,10 +823,10 @@ window.handleSearch = function(query) {
             const infoWrap = document.createElement('div');
             const nameDiv = document.createElement('div');
             nameDiv.className = 'font-bold text-xs text-slate-800';
-            nameDiv.textContent = s.nama;
+            nameDiv.textContent = toUpperText(s.nama);
             const kodDiv = document.createElement('div');
             kodDiv.className = 'text-[9px] text-slate-400 font-mono font-bold';
-            kodDiv.textContent = s.kod;
+            kodDiv.textContent = toUpperText(s.kod);
             infoWrap.appendChild(nameDiv);
             infoWrap.appendChild(kodDiv);
             const arrowIcon = document.createElement('i');
@@ -902,7 +911,7 @@ function renderAdminProgramTable() {
     const tbody = document.getElementById('tbodySenaraiProgramAdmin');
     const countBadge = document.getElementById('countProgramBerdaftar');
     if (countBadge) {
-        countBadge.textContent = `${pppdmProgramsList.length} Program`;
+        countBadge.textContent = `${pppdmProgramsList.length} PROGRAM`;
     }
     if (!tbody) return;
     clearElement(tbody);
@@ -912,7 +921,7 @@ function renderAdminProgramTable() {
         const td = document.createElement('td');
         td.colSpan = 2;
         td.className = 'p-6 text-center text-slate-400 italic';
-        td.textContent = 'Tiada pertandingan didaftarkan lagi.';
+        td.textContent = 'TIADA PERTANDINGAN DIDAFTARKAN LAGI.';
         tr.appendChild(td);
         tbody.appendChild(tr);
         return;
@@ -925,7 +934,7 @@ function renderAdminProgramTable() {
 
         const tdNama = document.createElement('td');
         tdNama.className = 'px-4 py-2.5 font-semibold text-slate-700';
-        tdNama.textContent = prog.nama_program;
+        tdNama.textContent = toUpperText(prog.nama_program);
 
         const tdStatus = document.createElement('td');
         tdStatus.className = 'px-4 py-2.5 text-center';
@@ -936,7 +945,7 @@ function renderAdminProgramTable() {
             ? 'min-h-[32px] px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10px] font-black uppercase hover:bg-emerald-200 transition'
             : 'min-h-[32px] px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 border border-slate-200 text-[10px] font-black uppercase hover:bg-slate-200 transition';
         btnStatus.textContent = isActive ? 'AKTIF' : 'TIDAK AKTIF';
-        btnStatus.title = 'Klik untuk tukar status aktif';
+        btnStatus.title = 'KLIK UNTUK TUKAR STATUS AKTIF';
         btnStatus.addEventListener('click', () => {
             toggleProgramStatusPppdm(prog);
         });
@@ -965,7 +974,7 @@ function populateProgramSelectDropdown() {
     activePrograms.forEach(prog => {
         const opt = document.createElement('option');
         opt.value = String(prog.id);
-        opt.textContent = prog.nama_program;
+        opt.textContent = toUpperText(prog.nama_program);
         fragment.appendChild(opt);
     });
     select.appendChild(fragment);
@@ -983,7 +992,7 @@ window.openModalPppdmProgram = async function() {
     try {
         await loadPppdmPrograms();
     } catch {
-        Swal.fire('Ralat', 'Gagal memuatkan senarai pertandingan.', 'error');
+        Swal.fire('RALAT', 'GAGAL MEMUATKAN SENARAI PERTANDINGAN.', 'error');
     }
 };
 
@@ -1030,7 +1039,7 @@ window.simpanProgramPppdm = async function() {
     const statusAktif = aktifInput ? Boolean(aktifInput.checked) : true;
 
     if (!namaProgram) {
-        Swal.fire('Maklumat Tidak Lengkap', 'Sila isi Nama Pertandingan atau Program.', 'warning');
+        Swal.fire('MAKLUMAT TIDAK LENGKAP', 'SILA ISI NAMA PERTANDINGAN ATAU PROGRAM.', 'warning');
         return;
     }
 
@@ -1038,7 +1047,7 @@ window.simpanProgramPppdm = async function() {
         p => String(p.nama_program || '').trim().toUpperCase() === namaProgram
     );
     if (isDuplicateName) {
-        Swal.fire('Pertandingan Sudah Wujud', 'Nama pertandingan ini telah didaftarkan dalam senarai.', 'warning');
+        Swal.fire('PERTANDINGAN SUDAH WUJUD', 'NAMA PERTANDINGAN INI TELAH DIDAFTARKAN DALAM SENARAI.', 'warning');
         return;
     }
 
@@ -1062,13 +1071,13 @@ window.simpanProgramPppdm = async function() {
 
         Swal.fire({
             icon: 'success',
-            title: 'Pertandingan Disimpan',
-            text: `${namaProgram} telah berjaya didaftarkan.`,
+            title: 'PERTANDINGAN DISIMPAN',
+            text: `${namaProgram} TELAH BERJAYA DIDAFTARKAN.`,
             timer: 1600,
             showConfirmButton: false
         });
     } catch (err) {
-        Swal.fire('Ralat Simpanan', err && err.message ? err.message : 'Gagal menyimpan pertandingan baharu.', 'error');
+        Swal.fire('RALAT SIMPANAN', toUpperText(err && err.message, 'GAGAL MENYIMPAN PERTANDINGAN BAHARU.'), 'error');
     } finally {
         programSubmitBusy = false;
         if (btn) btn.disabled = false;
@@ -1087,7 +1096,7 @@ async function toggleProgramStatusPppdm(prog) {
         });
         await loadPppdmPrograms();
     } catch (err) {
-        Swal.fire('Ralat', err && err.message ? err.message : 'Gagal mengemas kini status program.', 'error');
+        Swal.fire('RALAT', toUpperText(err && err.message, 'GAGAL MENGEMAS KINI STATUS PROGRAM.'), 'error');
     } finally {
         programSubmitBusy = false;
     }
@@ -1104,7 +1113,7 @@ function populateTahunPenyertaanDropdown() {
     yearOptions.forEach(yr => {
         const opt = document.createElement('option');
         opt.value = String(yr);
-        opt.textContent = yr === calYear ? `${yr} (Tahun Semasa)` : String(yr);
+        opt.textContent = yr === calYear ? `${yr} (TAHUN SEMASA)` : String(yr);
         fragment.appendChild(opt);
     });
     select.appendChild(fragment);
@@ -1254,7 +1263,7 @@ window.renderBulkSchoolChecklist = function() {
     if (filtered.length === 0) {
         const emptyDiv = document.createElement('div');
         emptyDiv.className = 'col-span-full py-8 text-center text-xs text-slate-400 italic';
-        emptyDiv.textContent = 'Tiada sekolah sepadan dengan carian semasa.';
+        emptyDiv.textContent = 'TIADA SEKOLAH SEPADAN DENGAN CARIAN SEMASA.';
         grid.appendChild(emptyDiv);
         return;
     }
@@ -1287,12 +1296,12 @@ window.renderBulkSchoolChecklist = function() {
 
         const nameDiv = document.createElement('div');
         nameDiv.className = 'text-xs font-bold text-slate-800 truncate';
-        nameDiv.title = s.nama_sekolah || s.kod_sekolah;
-        nameDiv.textContent = s.nama_sekolah || s.kod_sekolah;
+        nameDiv.title = toUpperText(s.nama_sekolah, s.kod_sekolah);
+        nameDiv.textContent = toUpperText(s.nama_sekolah, s.kod_sekolah);
 
         const metaDiv = document.createElement('div');
         metaDiv.className = 'text-[10px] font-mono text-slate-400 font-bold';
-        metaDiv.textContent = `${s.kod_sekolah} • ${getSchoolType(s.kod_sekolah)}`;
+        metaDiv.textContent = `${toUpperText(s.kod_sekolah)} • ${toUpperText(getSchoolType(s.kod_sekolah))}`;
 
         infoDiv.appendChild(nameDiv);
         infoDiv.appendChild(metaDiv);
@@ -1324,12 +1333,12 @@ window.simpanPenyertaanChecklistPukal = async function() {
     const btn = document.getElementById('btnSimpanBulkChecklist');
 
     if (!programIdVal || Number.isNaN(tahunVal)) {
-        Swal.fire('Maklumat Tidak Lengkap', 'Sila pilih Tahun dan Pertandingan terlebih dahulu.', 'warning');
+        Swal.fire('MAKLUMAT TIDAK LENGKAP', 'SILA PILIH TAHUN DAN PERTANDINGAN TERLEBIH DAHULU.', 'warning');
         return;
     }
 
     if (selectedBulkSchoolCodes.size === 0) {
-        Swal.fire('Tiada Sekolah Dipilih', 'Sila tandakan sekurang-kurangnya satu sekolah.', 'warning');
+        Swal.fire('TIADA SEKOLAH DIPILIH', 'SILA TANDAKAN SEKURANG-KURANGNYA SATU SEKOLAH.', 'warning');
         return;
     }
 
@@ -1356,13 +1365,13 @@ window.simpanPenyertaanChecklistPukal = async function() {
 
         Swal.fire({
             icon: 'success',
-            title: 'Penyertaan Disimpan',
-            text: `${payloadRows.length} rekod penyertaan tahun ${tahunVal} telah berjaya dikemas kini.`,
+            title: 'PENYERTAAN DISIMPAN',
+            text: `${payloadRows.length} REKOD PENYERTAAN TAHUN ${tahunVal} TELAH BERJAYA DIKEMAS KINI.`,
             timer: 1800,
             showConfirmButton: false
         });
     } catch (err) {
-        Swal.fire('Ralat Simpanan Pukal', err && err.message ? err.message : 'Gagal menyimpan penyertaan pukal.', 'error');
+        Swal.fire('RALAT SIMPANAN PUKAL', toUpperText(err && err.message, 'GAGAL MENYIMPAN PENYERTAAN PUKAL.'), 'error');
     } finally {
         penyertaanSubmitBusy = false;
         if (btn) btn.disabled = false;
@@ -1504,15 +1513,15 @@ function renderCsvPreviewTable(rows) {
 
         const tdKod = document.createElement('td');
         tdKod.className = 'px-3 py-2 font-mono font-bold text-slate-700';
-        tdKod.textContent = r.kod_sekolah;
+        tdKod.textContent = toUpperText(r.kod_sekolah);
 
         const tdNama = document.createElement('td');
         tdNama.className = 'px-3 py-2 font-semibold text-slate-700';
-        tdNama.textContent = r.nama_sekolah;
+        tdNama.textContent = toUpperText(r.nama_sekolah);
 
         const tdProg = document.createElement('td');
         tdProg.className = 'px-3 py-2 text-slate-600';
-        tdProg.textContent = r.nama_program;
+        tdProg.textContent = toUpperText(r.nama_program);
 
         const tdTahun = document.createElement('td');
         tdTahun.className = 'px-3 py-2 text-center font-bold';
@@ -1524,7 +1533,7 @@ function renderCsvPreviewTable(rows) {
         badge.className = r.isValid
             ? 'px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-black'
             : 'px-2 py-0.5 rounded bg-red-100 text-red-700 text-[10px] font-black';
-        badge.textContent = r.statusMsg;
+        badge.textContent = toUpperText(r.statusMsg);
         tdStatus.appendChild(badge);
 
         tr.appendChild(tdKod);
@@ -1540,7 +1549,7 @@ function renderCsvPreviewTable(rows) {
 window.simpanPenyertaanCsvPukal = async function() {
     if (!isPppdmAdminUser() || penyertaanSubmitBusy) return;
     if (parsedCsvValidRows.length === 0) {
-        Swal.fire('Tiada Rekod Sah', 'Sila muat naik fail CSV yang mempunyai rekod sah.', 'warning');
+        Swal.fire('TIADA REKOD SAH', 'SILA MUAT NAIK FAIL CSV YANG MEMPUNYAI REKOD SAH.', 'warning');
         return;
     }
 
@@ -1567,13 +1576,13 @@ window.simpanPenyertaanCsvPukal = async function() {
 
         Swal.fire({
             icon: 'success',
-            title: 'Import Pukal Berjaya',
-            text: `${totalImported} rekod penyertaan telah berjaya diimport ke pangkalan data.`,
+            title: 'IMPORT PUKAL BERJAYA',
+            text: `${totalImported} REKOD PENYERTAAN TELAH BERJAYA DIIMPORT KE PANGKALAN DATA.`,
             timer: 1800,
             showConfirmButton: false
         });
     } catch (err) {
-        Swal.fire('Ralat Import CSV', err && err.message ? err.message : 'Gagal mengimport data CSV.', 'error');
+        Swal.fire('RALAT IMPORT CSV', toUpperText(err && err.message, 'GAGAL MENGIMPORT DATA CSV.'), 'error');
     } finally {
         penyertaanSubmitBusy = false;
         if (btn) btn.disabled = false;
