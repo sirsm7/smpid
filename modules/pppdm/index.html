@@ -74,6 +74,9 @@
                     <button type="button" onclick="openModalPppdmPenyertaan()" class="flex-1 md:flex-none min-h-[44px] px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold uppercase transition flex items-center justify-center gap-2 shadow-sm border border-emerald-400/30">
                         <i class="fas fa-users-cog"></i> Penyertaan Pukal
                     </button>
+                    <button type="button" onclick="openModalPppdmPencapaian()" class="flex-1 md:flex-none min-h-[44px] px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black uppercase transition flex items-center justify-center gap-2 shadow-sm border border-amber-300/40">
+                        <i class="fas fa-medal"></i> Pencapaian Tertinggi
+                    </button>
                 </div>
             </div>
 
@@ -210,12 +213,13 @@
                                     <th class="px-6 py-3 font-bold bg-slate-50">Nama Sekolah</th>
                                     <th class="px-6 py-3 text-center bg-green-50 text-green-700 border-b-2 border-green-400 font-extrabold" id="header-year-curr">Terkini</th>
                                     <th class="px-6 py-3 text-center bg-slate-100 text-slate-600 font-bold" id="header-year-prev">Terdahulu</th>
+                                    <th class="px-6 py-3 text-center bg-amber-50 text-amber-700 border-b-2 border-amber-400 font-extrabold" id="header-highest-achievement">Pencapaian Tertinggi</th>
                                     <th class="px-6 py-3 text-center font-bold bg-slate-50">Status</th>
                                     <th class="px-6 py-3 text-center font-bold bg-slate-50">Tindakan</th>
                                 </tr>
                             </thead>
                             <tbody id="comparisonTableBody" class="divide-y divide-slate-100 bg-white">
-                                <tr><td colspan="6" class="p-8 text-center text-slate-400 italic">Memuatkan data...</td></tr>
+                                <tr><td colspan="7" class="p-8 text-center text-slate-400 italic">Memuatkan data...</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -258,6 +262,14 @@
                             <div class="text-[10px] font-bold text-slate-500 uppercase mb-1 tracking-wider" id="detail-lbl-prev">Terdahulu</div>
                             <div id="scorePrev" class="text-4xl font-black text-slate-600">0</div>
                         </div>
+                    </div>
+                    <div id="detailHighestAchievementSection" class="p-6 bg-amber-50/50 border-b border-amber-100">
+                        <div class="flex items-center justify-between gap-2 mb-3">
+                            <h4 class="font-bold text-xs text-amber-800 uppercase tracking-widest flex items-center gap-2">
+                                <i class="fas fa-medal text-amber-500"></i> Pencapaian Tertinggi (Negeri &amp; Kebangsaan)
+                            </h4>
+                        </div>
+                        <div id="detailHighestAchievementList" class="space-y-2 uppercase"></div>
                     </div>
                     <div class="p-6 bg-white">
                         <h4 class="font-bold text-xs text-slate-400 uppercase tracking-widest mb-4 flex items-center gap-2">
@@ -444,7 +456,7 @@
                             <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                                 <div class="text-xs text-emerald-800 space-y-1">
                                     <p class="font-black uppercase tracking-wider">Format Templat CSV Pukal</p>
-                                    <p class="leading-relaxed">Lajur wajib: <span class="font-mono font-bold">kod_sekolah</span>. Lajur pilihan: <span class="font-mono font-bold">nama_program, tahun, penyertaan</span> (jika kosong, sistem guna Tahun &amp; Pertandingan yang dipilih di atas).</p>
+                                    <p class="leading-relaxed">Lajur wajib: <span class="font-mono font-bold">kod_sekolah</span>. Lajur pilihan: <span class="font-mono font-bold">nama_program, tahun, penyertaan, peringkat, pencapaian</span> (jika kosong, sistem guna Tahun &amp; Pertandingan yang dipilih di atas).</p>
                                 </div>
                                 <button type="button" onclick="muatTurunTemplatPppdmCSV()" class="min-h-[44px] px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition flex items-center gap-2 shrink-0">
                                     <i class="fas fa-download"></i> Templat CSV
@@ -482,10 +494,108 @@
                 </div>
             </div>
 
+            <div id="modalPppdmPencapaian" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 backdrop-blur-sm p-4">
+                <div class="bg-white w-full max-w-3xl rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92dvh]">
+                    <div class="bg-amber-500 px-6 py-4 flex items-center justify-between text-slate-950 shrink-0">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <i class="fas fa-medal text-slate-900"></i>
+                            <h3 class="font-black text-sm uppercase tracking-wider truncate">Rekod Pencapaian Tertinggi Sekolah</h3>
+                        </div>
+                        <button type="button" onclick="closeModalPppdmPencapaian()" class="min-w-[44px] min-h-[44px] rounded-xl hover:bg-amber-400 flex items-center justify-center text-slate-950 text-xl font-bold transition">&times;</button>
+                    </div>
+
+                    <div class="p-6 overflow-y-auto custom-scrollbar space-y-5">
+                        <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 text-xs text-amber-900 leading-relaxed">
+                            <p class="font-bold uppercase"><i class="fas fa-info-circle text-amber-600 mr-1.5"></i>Rekod Sumbangan &amp; Pencapaian Tertinggi Pertandingan</p>
+                            <p class="mt-1">Penyertaan sekolah kekal dikira sebagai <strong>1 sumbangan</strong> unik bagi pertandingan tersebut. Bahagian ini merekodkan <strong>Pencapaian Tertinggi</strong> sekolah bagi pertandingan tersebut khusus untuk peringkat <strong>NEGERI</strong> dan <strong>KEBANGSAAN</strong> sahaja.</p>
+                        </div>
+
+                        <form id="formPppdmPencapaian" onsubmit="event.preventDefault(); simpanPencapaianTertinggiPppdm();" class="space-y-4 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <div>
+                                    <label for="selectTahunPencapaianPppdm" class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Tahun</label>
+                                    <select id="selectTahunPencapaianPppdm" onchange="onChangeFilterPencapaianPppdm()" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-black uppercase bg-white outline-none focus:border-amber-500"></select>
+                                </div>
+                                <div class="md:col-span-2">
+                                    <label for="selectProgramPencapaianPppdm" class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Pertandingan / Program</label>
+                                    <select id="selectProgramPencapaianPppdm" onchange="onChangeFilterPencapaianPppdm()" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold uppercase bg-white outline-none focus:border-amber-500">
+                                        <option value="">-- PILIH PERTANDINGAN --</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label for="selectSekolahPencapaianPppdm" class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Sekolah Menyertai</label>
+                                    <select id="selectSekolahPencapaianPppdm" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold uppercase bg-white outline-none focus:border-amber-500" required>
+                                        <option value="">-- PILIH SEKOLAH --</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="selectPeringkatPencapaianPppdm" class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Peringkat (Negeri / Kebangsaan)</label>
+                                    <select id="selectPeringkatPencapaianPppdm" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-black uppercase bg-white outline-none focus:border-amber-500" required>
+                                        <option value="NEGERI">NEGERI</option>
+                                        <option value="KEBANGSAAN">KEBANGSAAN</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label for="inputPencapaianTertinggiPppdm" class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Pencapaian Tertinggi</label>
+                                    <input type="text" id="inputPencapaianTertinggiPppdm" list="senaraiTahapPencapaianPppdm" placeholder="CONTOH: JOHAN / EMAS / NAIB JOHAN" oninput="this.value = this.value.toUpperCase()" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold uppercase bg-white outline-none focus:border-amber-500" required>
+                                    <datalist id="senaraiTahapPencapaianPppdm">
+                                        <option value="JOHAN"></option>
+                                        <option value="NAIB JOHAN"></option>
+                                        <option value="KETIGA"></option>
+                                        <option value="KEEMPAT"></option>
+                                        <option value="KELIMA"></option>
+                                        <option value="SAGUHATI"></option>
+                                        <option value="EMAS"></option>
+                                        <option value="PERAK"></option>
+                                        <option value="GANGSA"></option>
+                                    </datalist>
+                                </div>
+                                <div>
+                                    <label for="inputPesertaPencapaianPppdm" class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Nama Peserta / Pasukan (Pilihan)</label>
+                                    <input type="text" id="inputPesertaPencapaianPppdm" placeholder="KOSONGKAN UNTUK GUNA NAMA SEKOLAH" oninput="this.value = this.value.toUpperCase()" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold uppercase bg-white outline-none focus:border-amber-500">
+                                </div>
+                            </div>
+
+                            <div class="flex justify-end pt-1">
+                                <button type="submit" id="btnSimpanPencapaianPppdm" class="min-h-[44px] px-6 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black uppercase tracking-wider shadow-md transition flex items-center gap-2">
+                                    <i class="fas fa-save"></i> Simpan Pencapaian Tertinggi
+                                </button>
+                            </div>
+                        </form>
+
+                        <div>
+                            <div class="flex items-center justify-between mb-3">
+                                <h4 class="text-xs font-black text-slate-600 uppercase tracking-wider">Rekod Pencapaian Negeri &amp; Kebangsaan Pertandingan Ini</h4>
+                                <span id="countPencapaianBerdaftar" class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200">0 Rekod</span>
+                            </div>
+                            <div class="overflow-x-auto max-h-60 border border-slate-200 rounded-2xl">
+                                <table class="w-full text-xs text-left">
+                                    <thead class="bg-slate-100 text-[10px] font-black text-slate-500 uppercase sticky top-0">
+                                        <tr>
+                                            <th class="px-4 py-2.5">Sekolah</th>
+                                            <th class="px-4 py-2.5 text-center">Peringkat</th>
+                                            <th class="px-4 py-2.5 text-center">Pencapaian</th>
+                                            <th class="px-4 py-2.5 text-center">Tindakan</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tbodySenaraiPencapaianPppdm" class="divide-y divide-slate-100 bg-white uppercase"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
         </main>
     </div>
 
-    <script type="module" src="/modules/pppdm/script.js?v=2026.7"></script>
+    <script type="module" src="/modules/pppdm/script.js?v=2026.8"></script>
 
     <script>
         const referrer = document.referrer || '';
