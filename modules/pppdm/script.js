@@ -354,10 +354,41 @@ function getHighestAchievementForYear(school, targetYear) {
     return Array.isArray(list) && list.length > 0 ? list[0] : null;
 }
 
+function syncActiveYearToRecord(targetYear) {
+    const parsedYear = parseInt(targetYear, 10);
+    if (Number.isNaN(parsedYear) || parsedYear <= 0) return;
+    hasUserSelectedYear = true;
+    yearCurrent = parsedYear;
+    yearPrev = yearCurrent - 1;
+    if (!availableYears.includes(parsedYear)) {
+        availableYears = [...availableYears, parsedYear].sort((a, b) => b - a);
+    }
+}
+
 function processData(rawData) {
     processedSchools = {};
     const senaraiKodPPD = APP_CONFIG.PPD_MAPPING ? Object.keys(APP_CONFIG.PPD_MAPPING) : ['M010', 'M020', 'M030'];
     const uniqueParticipationKeys = new Set();
+
+    (validSchoolsList || []).forEach(s => {
+        const kodInit = toUpperText(s && s.kod_sekolah);
+        if (!kodInit || senaraiKodPPD.includes(kodInit)) return;
+        if (!processedSchools[kodInit]) {
+            processedSchools[kodInit] = {
+                kod: kodInit,
+                nama: toUpperText(s.nama_sekolah, kodInit),
+                parlimen: toUpperText(s.parlimen, 'LAIN-LAIN'),
+                type: getSchoolType(kodInit),
+                daerah: toUpperText(getSchoolDaerah(kodInit), 'TIADA REKOD'),
+                scores: {},
+                activities: [],
+                achievementsByYear: {},
+                achievements: []
+            };
+            processedSchools[kodInit].scores[yearCurrent] = 0;
+            processedSchools[kodInit].scores[yearPrev] = 0;
+        }
+    });
     
     rawData.forEach(row => {
         if (senaraiKodPPD.includes(row.kod_sekolah)) return; 
