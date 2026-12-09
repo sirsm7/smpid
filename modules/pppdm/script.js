@@ -1278,10 +1278,11 @@ window.closeModalPppdmProgram = function() {
 async function upsertProgramWithFallback(payload) {
     const directRes = await db
         .from('smpid_pppdm_program')
-        .upsert(payload, { onConflict: 'kod_program' });
+        .upsert(payload, { onConflict: 'kod_program' })
+        .select('id, kod_program, nama_program, kategori, status_aktif');
 
-    if (!directRes.error) {
-        return;
+    if (!directRes.error && Array.isArray(directRes.data) && directRes.data.length > 0) {
+        return directRes.data[0];
     }
 
     const rpcRes = await db.rpc('nadim_upsert_batch', {
@@ -1292,8 +1293,9 @@ async function upsertProgramWithFallback(payload) {
     });
 
     if (rpcRes.error) {
-        throw directRes.error;
+        throw directRes.error || new Error('PELAYAN TIDAK MENGESAHKAN REKOD PROGRAM YANG DISIMPAN.');
     }
+    return payload;
 }
 
 function generateAutoProgramCode() {
@@ -1411,7 +1413,7 @@ async function syncExistingChecklistSelection() {
         if (!error && Array.isArray(data)) {
             data.forEach(row => {
                 if (row && row.kod_sekolah) {
-                    selectedBulkSchoolCodes.add(row.kod_sekolah);
+                    selectedBulkSchoolCodes.add(toUpperText(row.kod_sekolah));
                 }
             });
         }
@@ -1618,7 +1620,7 @@ window.simpanPenyertaanChecklistPukal = async function() {
 
     const programId = parseInt(programIdVal, 10);
     const payloadRows = Array.from(selectedBulkSchoolCodes).map(kodSekolah => ({
-        kod_sekolah: kodSekolah,
+        kod_sekolah: toUpperText(kodSekolah),
         program_id: programId,
         tahun: tahunVal,
         penyertaan: true
@@ -1628,12 +1630,17 @@ window.simpanPenyertaanChecklistPukal = async function() {
     if (btn) btn.disabled = true;
 
     try {
-        const { error } = await db
+        const { data: savedRows, error } = await db
             .from('smpid_pppdm_penyertaan')
-            .upsert(payloadRows, { onConflict: 'kod_sekolah,program_id,tahun' });
+            .upsert(payloadRows, { onConflict: 'kod_sekolah,program_id,tahun' })
+            .select('id, kod_sekolah, program_id, tahun, penyertaan');
 
         if (error) throw error;
+        if (!Array.isArray(savedRows) || savedRows.length === 0) {
+            throw new Error('PELAYAN TIDAK MENGESAHKAN REKOD PENYERTAAN YANG DISIMPAN.');
+        }
 
+        syncActiveYearToRecord(tahunVal);
         await fetchData();
         window.closeModalPppdmPenyertaan();
 
@@ -1860,13 +1867,22 @@ window.simpanPenyertaanCsvPukal = async function() {
             return row;
         });
 
-        const { error } = await db
+        const { data: savedRows, error } = await db
             .from('smpid_pppdm_penyertaan')
-            .upsert(penyertaanPayload, { onConflict: 'kod_sekolah,program_id,tahun' });
+            .upsert(penyertaanPayload, { onConflict: 'kod_sekolah,program_id,tahun' })
+            .select('id, kod_sekolah, program_id, tahun, penyertaan');
 
         if (error) throw error;
+        if (!Array.isArray(savedRows) || savedRows.length === 0) {
+            throw new Error('PELAYAN TIDAK MENGESAHKAN REKOD CSV YANG DISIMPAN.');
+        }
 
-        const totalImported = parsedCsvValidRows.length;
+        const importedYears = [...new Set(savedRows.map(r => Number(r.tahun)).filter(y => !Number.isNaN(y) && y > 0))].sort((a, b) => b - a);
+        if (importedYears.length > 0 && !importedYears.includes(yearCurrent)) {
+            syncActiveYearToRecord(importedYears[0]);
+        }
+
+        const totalImported = savedRows.length;
         parsedCsvValidRows = [];
         const fileInput = document.getElementById('pppdmCsvFileInput');
         if (fileInput) fileInput.value = '';
@@ -2220,7 +2236,7 @@ window.simpanPencapaianTertinggiPppdm = async function() {
     if (btn) btn.disabled = true;
 
     try {
-        const { error: penyertaanErr } = await db
+        const { data: savedRows, error: penyertaanErr } = await db
             .from('smpid_pppdm_penyertaan')
             .upsert(
                 [{
@@ -2233,15 +2249,20 @@ window.simpanPencapaianTertinggiPppdm = async function() {
                     nama_peserta: namaPeserta
                 }],
                 { onConflict: 'kod_sekolah,program_id,tahun' }
-            );
+            )
+            .select('id, kod_sekolah, program_id, tahun, penyertaan, peringkat, pencapaian, nama_peserta');
 
         if (penyertaanErr) throw penyertaanErr;
+        if (!Array.isArray(savedRows) || savedRows.length === 0) {
+            throw new Error('PELAYAN TIDAK MENGESAHKAN REKOD PENCAPAIAN YANG DISIMPAN.');
+        }
 
         const inputPencapaianEl = document.getElementById('inputPencapaianTertinggiPppdm');
         const inputPesertaEl = document.getElementById('inputPesertaPencapaianPppdm');
         if (inputPencapaianEl) inputPencapaianEl.value = '';
         if (inputPesertaEl) inputPesertaEl.value = '';
 
+        syncActiveYearToRecord(tahunVal);
         await fetchData();
         await window.onChangeFilterPencapaianPppdm();
 
@@ -2277,15 +2298,20 @@ window.padamPencapaianPppdm = async function(id) {
 
     pencapaianSubmitBusy = true;
     try {
-        const { error } = await db
+        const { data: updatedRows, error } = await db
             .from('smpid_pppdm_penyertaan')
             .update({
+                penyertaan: true,
                 peringkat: 'PENYERTAAN',
                 pencapaian: '',
                 nama_peserta: ''
             })
-            .eq('id', id);
+            .eq('id', id)
+            .select('id');
         if (error) throw error;
+        if (!Array.isArray(updatedRows) || updatedRows.length === 0) {
+            throw new Error('REKOD TIDAK DITEMUI ATAU GAGAL DIKEMAS KINI DI PELAYAN.');
+        }
         await fetchData();
         await window.onChangeFilterPencapaianPppdm();
 
@@ -2725,7 +2751,7 @@ window.simpanEditPencapaianPppdm = async function() {
     if (btn) btn.disabled = true;
 
     try {
-        const { error } = await db
+        const { data: updatedRows, error } = await db
             .from('smpid_pppdm_penyertaan')
             .update({
                 kod_sekolah: kodSekolah,
@@ -2736,9 +2762,14 @@ window.simpanEditPencapaianPppdm = async function() {
                 pencapaian: ALLOWED_PPPDM_PERINGKAT.includes(peringkat) ? pencapaian : '',
                 nama_peserta: namaPeserta
             })
-            .eq('id', id);
+            .eq('id', id)
+            .select('id, kod_sekolah, program_id, tahun, penyertaan, peringkat, pencapaian, nama_peserta');
         if (error) throw error;
+        if (!Array.isArray(updatedRows) || updatedRows.length === 0) {
+            throw new Error('PELAYAN TIDAK MENGESAHKAN PERUBAHAN REKOD YANG DISUNTING.');
+        }
 
+        syncActiveYearToRecord(tahun);
         window.closeModalEditPencapaianPppdm();
         await fetchData();
 
@@ -2774,11 +2805,15 @@ window.padamRekodPencapaianKeseluruhan = async function(id) {
 
     pencapaianSubmitBusy = true;
     try {
-        const { error } = await db
+        const { data: deletedRows, error } = await db
             .from('smpid_pppdm_penyertaan')
             .delete()
-            .eq('id', id);
+            .eq('id', id)
+            .select('id');
         if (error) throw error;
+        if (!Array.isArray(deletedRows) || deletedRows.length === 0) {
+            throw new Error('REKOD TIDAK DITEMUI ATAU GAGAL DIPADAM DI PELAYAN.');
+        }
         await fetchData();
 
         Swal.fire({
