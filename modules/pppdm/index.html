@@ -42,21 +42,21 @@
         </div>
     </nav>
 
-    <div class="flex-grow overflow-y-auto custom-scrollbar bg-slate-50 min-h-dvh pb-20">
+    <div class="flex-grow bg-slate-50 pb-20">
         <main class="max-w-7xl mx-auto px-4 py-6">
 
-            <div class="flex space-x-1 bg-white p-1 rounded-xl shadow-sm border border-slate-200 mb-6 sticky top-[4.5rem] z-40 mx-auto max-w-3xl overflow-x-auto">
-                <button type="button" onclick="switchTab('analisa')" id="btn-analisa" class="tab-btn active flex-1 min-h-[44px] px-3 py-2.5 text-xs md:text-sm font-bold rounded-lg text-center uppercase whitespace-nowrap">
-                    <i class="fas fa-chart-pie me-1 md:me-2"></i> Analisa
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-white p-1.5 rounded-2xl shadow-sm border border-slate-200 mb-6 sticky top-[4.25rem] z-30 mx-auto max-w-3xl">
+                <button type="button" onclick="switchTab('analisa')" id="btn-analisa" class="tab-btn active min-h-[44px] px-3 py-2.5 text-xs md:text-sm font-bold rounded-xl text-center uppercase flex items-center justify-center gap-1.5">
+                    <i class="fas fa-chart-pie"></i> <span>Analisa</span>
                 </button>
-                <button type="button" onclick="switchTab('semakan')" id="btn-semakan" class="tab-btn flex-1 min-h-[44px] px-3 py-2.5 text-xs md:text-sm font-bold rounded-lg text-center uppercase whitespace-nowrap">
-                    <i class="fas fa-search me-1 md:me-2"></i> Semakan
+                <button type="button" onclick="switchTab('semakan')" id="btn-semakan" class="tab-btn min-h-[44px] px-3 py-2.5 text-xs md:text-sm font-bold rounded-xl text-center uppercase flex items-center justify-center gap-1.5">
+                    <i class="fas fa-search"></i> <span>Semakan</span>
                 </button>
-                <button type="button" onclick="switchTab('program')" id="btn-program" class="tab-btn flex-1 min-h-[44px] px-3 py-2.5 text-xs md:text-sm font-bold rounded-lg text-center uppercase whitespace-nowrap">
-                    <i class="fas fa-list-ol me-1 md:me-2"></i> Program
+                <button type="button" onclick="switchTab('program')" id="btn-program" class="tab-btn min-h-[44px] px-3 py-2.5 text-xs md:text-sm font-bold rounded-xl text-center uppercase flex items-center justify-center gap-1.5">
+                    <i class="fas fa-list-ol"></i> <span>Program</span>
                 </button>
-                <button type="button" onclick="switchTab('pencapaian')" id="btn-pencapaian" class="tab-btn flex-1 min-h-[44px] px-3 py-2.5 text-xs md:text-sm font-bold rounded-lg text-center uppercase whitespace-nowrap">
-                    <i class="fas fa-trophy me-1 md:me-2"></i> Rekod Pencapaian
+                <button type="button" onclick="switchTab('pencapaian')" id="btn-pencapaian" class="tab-btn min-h-[44px] px-3 py-2.5 text-xs md:text-sm font-bold rounded-xl text-center uppercase flex items-center justify-center gap-1.5">
+                    <i class="fas fa-trophy"></i> <span>Rekod Pencapaian</span>
                 </button>
             </div>
 
