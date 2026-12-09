@@ -11,6 +11,8 @@ import { envReady } from '/js/config/config.js';
 import { initDatabaseClient, getDatabaseClient } from '/js/core/db.js';
 import { APP_CONFIG } from '/js/config/app.config.js';
 import { AchievementService } from '/js/services/achievement.service.js';
+import { toggleLoading, uploadFileToDrive } from '/js/core/helpers.js';
+import { populateDropdown } from '/js/config/dropdowns.js';
 
 let db = null;
 let globalData = [];
@@ -20,6 +22,7 @@ let processedSchools = {};
 let programStats = {};
 let schoolTypeMap = {};
 let schoolDaerahMap = {};
+let schoolMetaByKod = {};
 
 let activeCardFilter = 'ALL';
 let activeJenisFilter = 'ALL';
@@ -33,10 +36,13 @@ let pppdmProgramsList = [];
 let selectedBulkSchoolCodes = new Set();
 let parsedCsvValidRows = [];
 let pencapaianRawList = [];
+let allPencapaianRecords = [];
+let filteredAllPencapaianForCSV = [];
 let participatingSchoolsForPencapaian = [];
 let programSubmitBusy = false;
 let penyertaanSubmitBusy = false;
 let pencapaianSubmitBusy = false;
+let editPencapaianSubmitBusy = false;
 const ADMIN_ROLES = ['SUPER_ADMIN', 'ADMIN', 'PPD_UNIT', 'JPNMEL'];
 const ALLOWED_PPPDM_PERINGKAT = ['NEGERI', 'KEBANGSAAN'];
 
@@ -50,6 +56,37 @@ function clearElement(el) {
 function toUpperText(val, fallback = '') {
     const str = val !== null && val !== undefined ? String(val).trim() : '';
     return (str || fallback).toUpperCase();
+}
+
+function sanitizeExternalUrl(rawUrl) {
+    if (!rawUrl || typeof rawUrl !== 'string') return null;
+    const trimmed = rawUrl.trim();
+    if (!trimmed || trimmed === '#') return null;
+    try {
+        const parsed = new URL(trimmed);
+        if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+            return parsed.href;
+        }
+        return null;
+    } catch {
+        return null;
+    }
+}
+
+function getPppdmProgramNameSet() {
+    return new Set(
+        (pppdmProgramsList || [])
+            .map(p => toUpperText(p && p.nama_program))
+            .filter(Boolean)
+    );
+}
+
+function isRecordInPppdmProgramList(item, programSet = getPppdmProgramNameSet()) {
+    if (!item) return false;
+    const jenisUpper = toUpperText(item.jenis_rekod, 'PERTANDINGAN');
+    if (jenisUpper !== 'PERTANDINGAN') return false;
+    const progUpper = toUpperText(item.nama_pertandingan);
+    return Boolean(progUpper && programSet.has(progUpper));
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -92,10 +129,17 @@ function classifyJenisSekolah(rawJenis) {
 function buildSchoolMetadataMap(sekolahData) {
     schoolTypeMap = {};
     schoolDaerahMap = {};
+    schoolMetaByKod = {};
 
     sekolahData.forEach(s => {
         schoolDaerahMap[s.kod_sekolah] = s.daerah || 'TIADA REKOD';
         schoolTypeMap[s.kod_sekolah] = classifyJenisSekolah(s.jenis_sekolah);
+        schoolMetaByKod[toUpperText(s.kod_sekolah)] = {
+            nama_sekolah: toUpperText(s.nama_sekolah, s.kod_sekolah),
+            jenis_sekolah: toUpperText(s.jenis_sekolah),
+            daerah: toUpperText(s.daerah, 'TIADA REKOD'),
+            parlimen: toUpperText(s.parlimen, 'LAIN-LAIN')
+        };
     });
 }
 
@@ -117,21 +161,28 @@ async function fetchData() {
             throw new Error("Klien pangkalan data gagal dimulakan.");
         }
 
-        const [resAnalisa, resSekolah, resPencapaian] = await Promise.all([
+        const [resAnalisa, resSekolah, resPencapaian, resProgram] = await Promise.all([
             db.from('view_smpid_pppdm_analisa').select('*'),
             db.from('smpid_sekolah_data').select('kod_sekolah, nama_sekolah, jenis_sekolah, daerah, parlimen'),
             db.from('smpid_pencapaian')
-                .select('id, kod_sekolah, kategori, nama_peserta, nama_pertandingan, peringkat, tahun, pencapaian, jenis_rekod')
-                .eq('jenis_rekod', 'PERTANDINGAN')
-                .in('peringkat', ALLOWED_PPPDM_PERINGKAT)
+                .select('id, kod_sekolah, kategori, jawatan, nama_peserta, nama_pertandingan, peringkat, tahun, pencapaian, pautan_bukti, jenis_rekod, penyedia, created_at')
+                .order('id', { ascending: false }),
+            db.from('smpid_pppdm_program')
+                .select('id, kod_program, nama_program, kategori, status_aktif')
+                .order('id', { ascending: false })
         ]);
 
         if (resAnalisa.error) throw resAnalisa.error;
         if (resSekolah.error) throw resSekolah.error;
+        if (resProgram.error) throw resProgram.error;
 
         let sekolahDataRaw = resSekolah.data;
         let analisaDataRaw = resAnalisa.data;
-        pencapaianRawList = !resPencapaian.error && Array.isArray(resPencapaian.data) ? resPencapaian.data : [];
+        allPencapaianRecords = !resPencapaian.error && Array.isArray(resPencapaian.data) ? resPencapaian.data : [];
+        pppdmProgramsList = Array.isArray(resProgram.data) ? resProgram.data : [];
+        renderAdminProgramTable();
+        populateProgramSelectDropdown();
+        populateEditProgramDatalist();
 
         const userRole = localStorage.getItem(APP_CONFIG.SESSION.USER_ROLE);
         const userKod = localStorage.getItem(APP_CONFIG.SESSION.USER_KOD);
@@ -142,14 +193,21 @@ async function fetchData() {
             sekolahDataRaw = sekolahDataRaw.filter(s => s.daerah === daerahDibenarkan || s.kod_sekolah === userKod);
             const validSchoolCodes = sekolahDataRaw.map(s => s.kod_sekolah);
             analisaDataRaw = analisaDataRaw.filter(a => validSchoolCodes.includes(a.kod_sekolah));
-            pencapaianRawList = pencapaianRawList.filter(p => validSchoolCodes.includes(p.kod_sekolah));
+            allPencapaianRecords = allPencapaianRecords.filter(p => validSchoolCodes.includes(p.kod_sekolah));
         }
+
+        const registeredProgramSet = getPppdmProgramNameSet();
+        pencapaianRawList = allPencapaianRecords.filter(item => {
+            const peringkatUpper = toUpperText(item && item.peringkat);
+            return ALLOWED_PPPDM_PERINGKAT.includes(peringkatUpper) && isRecordInPppdmProgramList(item, registeredProgramSet);
+        });
 
         buildSchoolMetadataMap(sekolahDataRaw);
         const senaraiKodPPD = APP_CONFIG.PPD_MAPPING ? Object.keys(APP_CONFIG.PPD_MAPPING) : ['M010', 'M020', 'M030'];
         validSchoolsList = (sekolahDataRaw || [])
             .filter(s => s && s.kod_sekolah && !senaraiKodPPD.includes(s.kod_sekolah))
             .sort((a, b) => String(a.nama_sekolah || a.kod_sekolah).localeCompare(String(b.nama_sekolah || b.kod_sekolah)));
+        populateEditSekolahDropdown();
         
         const data = analisaDataRaw;
         const calYear = new Date().getFullYear();
@@ -160,7 +218,7 @@ async function fetchData() {
                 yearSet.add(yr);
             }
         });
-        pencapaianRawList.forEach(row => {
+        allPencapaianRecords.forEach(row => {
             const yr = Number(row && row.tahun);
             if (!Number.isNaN(yr) && yr > 0) {
                 yearSet.add(yr);
@@ -209,7 +267,9 @@ function updateYearLabels() {
         'detail-lbl-prev': `TAHUN ${yearPrev}`,
         'header-prog-curr': `TAHUN ${yearCurrent}`,
         'header-prog-prev': `TAHUN ${yearPrev}`,
-        'lblAdminPppdmYear': String(yearCurrent)
+        'lblAdminPppdmYear': String(yearCurrent),
+        'lbl-pencapaian-year': String(yearCurrent),
+        'badgePencapaianYearTitle': String(yearCurrent)
     };
 
     for (const [id, text] of Object.entries(ids)) {
@@ -220,7 +280,7 @@ function updateYearLabels() {
 
 function populateTahunAnalisaFilter() {
     const calYear = new Date().getFullYear();
-    const selectIds = ['filterTahunPppdm', 'filterProgramTahun'];
+    const selectIds = ['filterTahunPppdm', 'filterProgramTahun', 'filterPencapaianTahun'];
 
     selectIds.forEach(selectId => {
         const select = document.getElementById(selectId);
@@ -247,7 +307,7 @@ window.setTahunAnalisa = function(tahunVal) {
     yearCurrent = parsedYear;
     yearPrev = yearCurrent - 1;
 
-    ['filterTahunPppdm', 'filterProgramTahun'].forEach(selectId => {
+    ['filterTahunPppdm', 'filterProgramTahun', 'filterPencapaianTahun'].forEach(selectId => {
         const select = document.getElementById(selectId);
         if (select && select.value !== String(yearCurrent)) {
             select.value = String(yearCurrent);
@@ -537,6 +597,11 @@ window.setJenisSekolahFilter = function(jenis) {
         programSelect.value = normalized;
     }
 
+    const pencapaianJenisSelect = document.getElementById('filterPencapaianJenis');
+    if (pencapaianJenisSelect && pencapaianJenisSelect.value !== normalized) {
+        pencapaianJenisSelect.value = normalized;
+    }
+
     window.setCardFilter(activeCardFilter);
 };
 
@@ -599,6 +664,7 @@ window.applyFilters = function() {
     updateKPICards(baseFiltered);
     rebuildProgramStats(baseFiltered);
     renderProgramTable();
+    window.renderAllPencapaianTable();
 
     let tableFiltered = [...baseFiltered];
     
@@ -1076,9 +1142,14 @@ window.switchTab = function(view) {
     document.getElementById('view-analisa').classList.add('hidden');
     document.getElementById('view-semakan').classList.add('hidden');
     document.getElementById('view-program').classList.add('hidden');
+    const viewPencapaian = document.getElementById('view-pencapaian');
+    if (viewPencapaian) viewPencapaian.classList.add('hidden');
     
     const activeView = document.getElementById(`view-${view}`);
     if (activeView) activeView.classList.remove('hidden');
+    if (view === 'pencapaian') {
+        window.renderAllPencapaianTable();
+    }
 }
 
 function isPppdmAdminUser() {
@@ -1119,6 +1190,7 @@ async function loadPppdmPrograms() {
     pppdmProgramsList = Array.isArray(data) ? data : [];
     renderAdminProgramTable();
     populateProgramSelectDropdown();
+    populateEditProgramDatalist();
     return pppdmProgramsList;
 }
 
@@ -2249,6 +2321,602 @@ window.padamPencapaianPppdm = async function(id) {
         await AchievementService.delete(id);
         await fetchData();
         await window.onChangeFilterPencapaianPppdm();
+
+        Swal.fire({
+            icon: 'success',
+            title: 'REKOD DIPADAM',
+            timer: 1200,
+            showConfirmButton: false
+        });
+    } catch (err) {
+        Swal.fire('RALAT', toUpperText(err && err.message, 'GAGAL MEMADAM REKOD PENCAPAIAN.'), 'error');
+    } finally {
+        pencapaianSubmitBusy = false;
+    }
+};
+
+function canEditPencapaianRecord(rec) {
+    if (!rec) return false;
+    if (isPppdmAdminUser()) return true;
+    const userKod = toUpperText(localStorage.getItem(APP_CONFIG.SESSION.USER_KOD));
+    return Boolean(userKod && toUpperText(rec.kod_sekolah) === userKod);
+}
+
+function resolveSchoolDisplayName(kodSekolah) {
+    const kodUpper = toUpperText(kodSekolah);
+    if (!kodUpper) return '-';
+    if (APP_CONFIG.PPD_MAPPING && APP_CONFIG.PPD_MAPPING[kodUpper]) {
+        return `PPD ${toUpperText(APP_CONFIG.PPD_MAPPING[kodUpper])}`;
+    }
+    if (schoolMetaByKod[kodUpper] && schoolMetaByKod[kodUpper].nama_sekolah) {
+        return schoolMetaByKod[kodUpper].nama_sekolah;
+    }
+    return kodUpper;
+}
+
+window.renderAllPencapaianTable = function() {
+    const tbody = document.getElementById('tbodyAllPencapaianPppdm');
+    if (!tbody) return;
+
+    const programSet = getPppdmProgramNameSet();
+    const yearScoped = allPencapaianRecords.filter(item => {
+        if (Number(item && item.tahun) !== Number(yearCurrent)) return false;
+        if (activeJenisFilter !== 'ALL') {
+            const sType = getSchoolType(item.kod_sekolah);
+            if (sType !== activeJenisFilter) return false;
+        }
+        return true;
+    });
+
+    const countInPppdm = yearScoped.filter(item => isRecordInPppdmProgramList(item, programSet)).length;
+    const countOutsidePppdm = yearScoped.length - countInPppdm;
+
+    const setTxt = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = String(val);
+    };
+    setTxt('lbl-pencapaian-year', yearCurrent);
+    setTxt('badgePencapaianYearTitle', yearCurrent);
+    setTxt('kpi-all-pencapaian-total', yearScoped.length);
+    setTxt('kpi-all-pencapaian-pppdm', countInPppdm);
+    setTxt('kpi-all-pencapaian-luar', countOutsidePppdm);
+
+    const statusFilter = document.getElementById('filterPencapaianStatusPppdm')?.value || 'ALL';
+    const kategoriFilter = document.getElementById('filterPencapaianKategori')?.value || 'ALL';
+    const searchKeyword = toUpperText(document.getElementById('searchPencapaianPppdm')?.value);
+
+    const filtered = yearScoped.filter(item => {
+        const inPppdm = isRecordInPppdmProgramList(item, programSet);
+        if (statusFilter === 'PPPDM' && !inPppdm) return false;
+        if (statusFilter === 'LUAR' && inPppdm) return false;
+
+        if (kategoriFilter !== 'ALL' && toUpperText(item.kategori) !== kategoriFilter) {
+            return false;
+        }
+
+        if (searchKeyword) {
+            const namaSekolah = resolveSchoolDisplayName(item.kod_sekolah);
+            const searchTarget = `${toUpperText(item.kod_sekolah)} ${namaSekolah} ${toUpperText(item.nama_peserta)} ${toUpperText(item.nama_pertandingan)} ${toUpperText(item.pencapaian)} ${toUpperText(item.peringkat)}`;
+            if (!searchTarget.includes(searchKeyword)) {
+                return false;
+            }
+        }
+        return true;
+    });
+
+    filteredAllPencapaianForCSV = filtered;
+    clearElement(tbody);
+
+    if (filtered.length === 0) {
+        const emptyTr = document.createElement('tr');
+        const emptyTd = document.createElement('td');
+        emptyTd.colSpan = 8;
+        emptyTd.className = 'p-8 text-center text-slate-400 font-bold text-xs italic';
+        emptyTd.textContent = `TIADA REKOD PENCAPAIAN DITEMUI BAGI TAHUN ${yearCurrent}.`;
+        emptyTr.appendChild(emptyTd);
+        tbody.appendChild(emptyTr);
+        return;
+    }
+
+    const fragment = document.createDocumentFragment();
+    filtered.forEach((item, index) => {
+        const inPppdm = isRecordInPppdmProgramList(item, programSet);
+        const kodUpper = toUpperText(item.kod_sekolah);
+        const namaSekolah = resolveSchoolDisplayName(kodUpper);
+        const kategoriUpper = toUpperText(item.kategori, '-');
+        const jenisUpper = toUpperText(item.jenis_rekod, 'PERTANDINGAN');
+        const peringkatUpper = toUpperText(item.peringkat, '-');
+        const pencapaianUpper = toUpperText(item.pencapaian, '-');
+
+        const tr = document.createElement('tr');
+        tr.className = inPppdm
+            ? 'hover:bg-indigo-50/40 transition border-b border-slate-100'
+            : 'bg-amber-50/20 hover:bg-amber-50/50 transition border-b border-slate-100';
+
+        const tdBil = document.createElement('td');
+        tdBil.className = 'px-4 py-3 text-center text-xs font-bold text-slate-400';
+        tdBil.textContent = String(index + 1);
+
+        const tdSekolah = document.createElement('td');
+        tdSekolah.className = 'px-4 py-3';
+        const kodDiv = document.createElement('div');
+        kodDiv.className = 'font-mono text-[11px] font-black text-indigo-600';
+        kodDiv.textContent = kodUpper;
+        const sekDiv = document.createElement('div');
+        sekDiv.className = 'text-xs font-bold text-slate-800 leading-snug';
+        sekDiv.textContent = namaSekolah;
+        tdSekolah.appendChild(kodDiv);
+        tdSekolah.appendChild(sekDiv);
+
+        const tdPeserta = document.createElement('td');
+        tdPeserta.className = 'px-4 py-3';
+        const katBadge = document.createElement('span');
+        katBadge.className = 'inline-block px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-[9px] font-black mb-1';
+        katBadge.textContent = kategoriUpper;
+        const pesertaDiv = document.createElement('div');
+        pesertaDiv.className = 'text-xs font-bold text-slate-800 leading-snug';
+        pesertaDiv.textContent = toUpperText(item.nama_peserta, '-');
+        tdPeserta.appendChild(katBadge);
+        tdPeserta.appendChild(pesertaDiv);
+        if (item.jawatan) {
+            const jawSpan = document.createElement('span');
+            jawSpan.className = 'inline-block mt-0.5 text-[9px] font-semibold text-slate-500';
+            jawSpan.textContent = toUpperText(item.jawatan);
+            tdPeserta.appendChild(jawSpan);
+        }
+
+        const tdProgram = document.createElement('td');
+        tdProgram.className = 'px-4 py-3';
+        const tagRow = document.createElement('div');
+        tagRow.className = 'flex flex-wrap items-center gap-1 mb-1';
+
+        const statusSpan = document.createElement('span');
+        statusSpan.className = inPppdm
+            ? 'px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 border border-emerald-200 text-[9px] font-black'
+            : 'px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200 text-[9px] font-black';
+        statusSpan.textContent = inPppdm ? 'PPPDM' : 'LUAR PPPDM';
+
+        const jenisSpan = document.createElement('span');
+        jenisSpan.className = jenisUpper === 'PENSIJILAN'
+            ? 'px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200 text-[9px] font-black'
+            : 'px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 text-[9px] font-black';
+        jenisSpan.textContent = jenisUpper === 'PENSIJILAN' ? 'SIJIL' : 'PROG';
+
+        tagRow.appendChild(statusSpan);
+        tagRow.appendChild(jenisSpan);
+        tdProgram.appendChild(tagRow);
+
+        const progDiv = document.createElement('div');
+        progDiv.className = 'text-xs font-bold text-slate-800 leading-snug';
+        progDiv.textContent = toUpperText(item.nama_pertandingan, '-');
+        tdProgram.appendChild(progDiv);
+
+        if (jenisUpper === 'PENSIJILAN' && item.penyedia) {
+            const penyediaDiv = document.createElement('div');
+            penyediaDiv.className = 'text-[9px] font-bold text-slate-400 mt-0.5';
+            penyediaDiv.textContent = `PENYEDIA: ${toUpperText(item.penyedia)}`;
+            tdProgram.appendChild(penyediaDiv);
+        }
+
+        const tdPeringkat = document.createElement('td');
+        tdPeringkat.className = 'px-4 py-3 text-center';
+        const lvlBadge = document.createElement('span');
+        lvlBadge.className = peringkatUpper === 'KEBANGSAAN' || peringkatUpper === 'ANTARABANGSA'
+            ? 'inline-block px-2 py-0.5 rounded bg-purple-100 text-purple-700 border border-purple-200 text-[10px] font-black'
+            : 'inline-block px-2 py-0.5 rounded bg-blue-100 text-blue-700 border border-blue-200 text-[10px] font-black';
+        lvlBadge.textContent = peringkatUpper;
+        tdPeringkat.appendChild(lvlBadge);
+
+        const tdPencapaian = document.createElement('td');
+        tdPencapaian.className = 'px-4 py-3 text-center font-black text-xs text-slate-700';
+        tdPencapaian.textContent = pencapaianUpper;
+
+        const tdBukti = document.createElement('td');
+        tdBukti.className = 'px-4 py-3 text-center';
+        const safeUrl = sanitizeExternalUrl(item.pautan_bukti);
+        if (safeUrl) {
+            const linkEl = document.createElement('a');
+            linkEl.href = safeUrl;
+            linkEl.target = '_blank';
+            linkEl.rel = 'noopener noreferrer';
+            linkEl.className = 'min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white border border-blue-200 transition';
+            linkEl.title = 'LIHAT BUKTI';
+            const icon = document.createElement('i');
+            icon.className = 'fas fa-external-link-alt text-xs';
+            linkEl.appendChild(icon);
+            tdBukti.appendChild(linkEl);
+        } else {
+            const noSpan = document.createElement('span');
+            noSpan.className = 'text-xs font-bold text-slate-300';
+            noSpan.textContent = '-';
+            tdBukti.appendChild(noSpan);
+        }
+
+        const tdAksi = document.createElement('td');
+        tdAksi.className = 'px-4 py-3 text-center';
+        const btnWrap = document.createElement('div');
+        btnWrap.className = 'inline-flex items-center justify-center gap-1.5';
+
+        if (canEditPencapaianRecord(item)) {
+            const editBtn = document.createElement('button');
+            editBtn.type = 'button';
+            editBtn.className = 'min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg bg-amber-50 hover:bg-amber-500 text-amber-700 hover:text-slate-950 border border-amber-200 transition';
+            editBtn.title = 'EDIT REKOD';
+            const editIcon = document.createElement('i');
+            editIcon.className = 'fas fa-edit text-xs';
+            editBtn.appendChild(editIcon);
+            editBtn.addEventListener('click', () => {
+                window.openModalEditPencapaianPppdm(item.id);
+            });
+            btnWrap.appendChild(editBtn);
+        }
+
+        if (isPppdmAdminUser()) {
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg bg-red-50 hover:bg-red-500 text-red-600 hover:text-white border border-red-200 transition';
+            delBtn.title = 'PADAM REKOD';
+            const delIcon = document.createElement('i');
+            delIcon.className = 'fas fa-trash-alt text-xs';
+            delBtn.appendChild(delIcon);
+            delBtn.addEventListener('click', () => {
+                window.padamRekodPencapaianKeseluruhan(item.id);
+            });
+            btnWrap.appendChild(delBtn);
+        }
+
+        if (btnWrap.childNodes.length === 0) {
+            const viewOnlySpan = document.createElement('span');
+            viewOnlySpan.className = 'text-[10px] font-bold text-slate-300';
+            viewOnlySpan.textContent = '-';
+            tdAksi.appendChild(viewOnlySpan);
+        } else {
+            tdAksi.appendChild(btnWrap);
+        }
+
+        tr.appendChild(tdBil);
+        tr.appendChild(tdSekolah);
+        tr.appendChild(tdPeserta);
+        tr.appendChild(tdProgram);
+        tr.appendChild(tdPeringkat);
+        tr.appendChild(tdPencapaian);
+        tr.appendChild(tdBukti);
+        tr.appendChild(tdAksi);
+        fragment.appendChild(tr);
+    });
+
+    tbody.appendChild(fragment);
+};
+
+window.downloadAllPencapaianCSV = function() {
+    if (!filteredAllPencapaianForCSV || filteredAllPencapaianForCSV.length === 0) {
+        Swal.fire('TIADA DATA', `TIADA REKOD PENCAPAIAN UNTUK DIEKSPORT BAGI TAHUN ${yearCurrent}.`, 'info');
+        return;
+    }
+
+    const programSet = getPppdmProgramNameSet();
+    let csvContent = 'BIL,KOD SEKOLAH,NAMA SEKOLAH,STATUS PPPDM,JENIS REKOD,KATEGORI,NAMA PESERTA,JAWATAN,PERTANDINGAN / PROGRAM,PENYEDIA,PERINGKAT,PENCAPAIAN,TAHUN,PAUTAN BUKTI\n';
+
+    filteredAllPencapaianForCSV.forEach((item, idx) => {
+        const clean = str => `"${toUpperText(str).replace(/"/g, '""')}"`;
+        const cleanRaw = str => `"${String(str ?? '').trim().replace(/"/g, '""')}"`;
+        const inPppdm = isRecordInPppdmProgramList(item, programSet) ? 'DALAM SENARAI PPPDM' : 'LUAR SENARAI PPPDM';
+        const namaSekolah = resolveSchoolDisplayName(item.kod_sekolah);
+
+        const row = [
+            idx + 1,
+            clean(item.kod_sekolah),
+            clean(namaSekolah),
+            clean(inPppdm),
+            clean(item.jenis_rekod || 'PERTANDINGAN'),
+            clean(item.kategori),
+            clean(item.nama_peserta),
+            clean(item.jawatan || '-'),
+            clean(item.nama_pertandingan),
+            clean(item.penyedia || '-'),
+            clean(item.peringkat),
+            clean(item.pencapaian),
+            Number(item.tahun) || yearCurrent,
+            cleanRaw(item.pautan_bukti || '')
+        ];
+        csvContent += row.join(',') + '\n';
+    });
+
+    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    try {
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `Rekod_Keseluruhan_Pencapaian_${yearCurrent}_${new Date().toISOString().slice(0, 10)}.csv`;
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    } finally {
+        setTimeout(() => {
+            URL.revokeObjectURL(url);
+        }, 0);
+    }
+};
+
+function populateEditProgramDatalist() {
+    const datalist = document.getElementById('datalistProgramPppdmEdit');
+    if (!datalist) return;
+    clearElement(datalist);
+
+    const fragment = document.createDocumentFragment();
+    const seen = new Set();
+    (pppdmProgramsList || []).forEach(prog => {
+        const nama = toUpperText(prog && prog.nama_program);
+        if (!nama || seen.has(nama)) return;
+        seen.add(nama);
+        const opt = document.createElement('option');
+        opt.value = nama;
+        fragment.appendChild(opt);
+    });
+    datalist.appendChild(fragment);
+}
+
+function populateEditSekolahDropdown(selectedKod = '') {
+    const select = document.getElementById('editPppdmKodSekolah');
+    if (!select) return;
+    clearElement(select);
+
+    const fragment = document.createDocumentFragment();
+    const seen = new Set();
+
+    if (APP_CONFIG.PPD_MAPPING) {
+        Object.entries(APP_CONFIG.PPD_MAPPING).forEach(([kod, nama]) => {
+            const kodUpper = toUpperText(kod);
+            const opt = document.createElement('option');
+            opt.value = kodUpper;
+            opt.textContent = `${kodUpper} - PPD ${toUpperText(nama)}`;
+            fragment.appendChild(opt);
+            seen.add(kodUpper);
+        });
+    }
+
+    (validSchoolsList || []).forEach(s => {
+        const kodUpper = toUpperText(s.kod_sekolah);
+        if (!kodUpper || seen.has(kodUpper)) return;
+        const opt = document.createElement('option');
+        opt.value = kodUpper;
+        opt.textContent = `${kodUpper} - ${toUpperText(s.nama_sekolah, kodUpper)}`;
+        fragment.appendChild(opt);
+        seen.add(kodUpper);
+    });
+
+    const targetKod = toUpperText(selectedKod);
+    if (targetKod && !seen.has(targetKod)) {
+        const extraOpt = document.createElement('option');
+        extraOpt.value = targetKod;
+        extraOpt.textContent = `${targetKod} - ${resolveSchoolDisplayName(targetKod)}`;
+        fragment.appendChild(extraOpt);
+    }
+
+    select.appendChild(fragment);
+    if (targetKod) {
+        select.value = targetKod;
+    }
+}
+
+window.openModalEditPencapaianPppdm = function(id) {
+    const item = allPencapaianRecords.find(r => String(r.id) === String(id));
+    if (!item) return;
+
+    if (!canEditPencapaianRecord(item)) {
+        Swal.fire('AKSES DITOLAK', 'ANDA TIDAK MEMPUNYAI KEBENARAN UNTUK MENGEDIT REKOD INI.', 'error');
+        return;
+    }
+
+    populateEditSekolahDropdown(item.kod_sekolah);
+    populateEditProgramDatalist();
+    populateDropdown('editPppdmJawatan', 'JAWATAN', item.jawatan);
+    populateDropdown('editPppdmPeringkat', 'PERINGKAT', item.peringkat);
+    populateDropdown('editPppdmPenyedia', 'PENYEDIA', item.penyedia);
+    populateDropdown('editPppdmTahun', 'TAHUN', item.tahun);
+
+    const tahunSelect = document.getElementById('editPppdmTahun');
+    if (tahunSelect && item.tahun) {
+        const yrStr = String(item.tahun);
+        const exists = Array.from(tahunSelect.options).some(opt => opt.value === yrStr);
+        if (!exists) {
+            const opt = document.createElement('option');
+            opt.value = yrStr;
+            opt.textContent = yrStr;
+            tahunSelect.appendChild(opt);
+        }
+        tahunSelect.value = yrStr;
+    }
+
+    document.getElementById('editPppdmIdPencapaian').value = String(item.id);
+    document.getElementById('editPppdmKategori').value = toUpperText(item.kategori, 'MURID');
+    document.getElementById('editPppdmNamaPeserta').value = toUpperText(item.nama_peserta);
+    document.getElementById('editPppdmNamaProgram').value = toUpperText(item.nama_pertandingan);
+    document.getElementById('editPppdmPencapaian').value = toUpperText(item.pencapaian);
+    document.getElementById('editPppdmPautanBukti').value = item.pautan_bukti ? String(item.pautan_bukti).trim() : '';
+
+    const fileInput = document.getElementById('editPppdmInputFile');
+    if (fileInput) fileInput.value = '';
+
+    const proofLink = document.getElementById('currentProofLinkPppdmEdit');
+    if (proofLink) {
+        const safeProof = sanitizeExternalUrl(item.pautan_bukti);
+        if (safeProof) {
+            proofLink.href = safeProof;
+            proofLink.classList.remove('pointer-events-none', 'opacity-40');
+        } else {
+            proofLink.href = '#';
+            proofLink.classList.add('pointer-events-none', 'opacity-40');
+        }
+    }
+
+    const radPensijilan = document.getElementById('editPppdmRadioPensijilan');
+    const radPertandingan = document.getElementById('editPppdmRadioPertandingan');
+    if (toUpperText(item.jenis_rekod) === 'PENSIJILAN') {
+        if (radPensijilan) radPensijilan.checked = true;
+    } else if (radPertandingan) {
+        radPertandingan.checked = true;
+    }
+
+    window.toggleEditPppdmKategori();
+    window.toggleEditPppdmJenis();
+
+    const modal = document.getElementById('modalEditPencapaianPppdm');
+    if (modal) modal.classList.remove('hidden');
+};
+
+window.closeModalEditPencapaianPppdm = function() {
+    const modal = document.getElementById('modalEditPencapaianPppdm');
+    if (modal) modal.classList.add('hidden');
+};
+
+window.toggleEditPppdmKategori = function() {
+    const kategori = toUpperText(document.getElementById('editPppdmKategori')?.value);
+    const divJawatan = document.getElementById('divEditPppdmJawatan');
+    if (!divJawatan) return;
+    if (kategori === 'GURU') {
+        divJawatan.classList.remove('hidden');
+    } else {
+        divJawatan.classList.add('hidden');
+    }
+};
+
+window.toggleEditPppdmJenis = function() {
+    const jenisInput = document.querySelector('input[name="editPppdmRadioJenis"]:checked');
+    if (!jenisInput) return;
+    const jenis = toUpperText(jenisInput.value);
+
+    const divPenyedia = document.getElementById('divEditPppdmPenyedia');
+    const colPeringkat = document.getElementById('divEditPppdmColPeringkat');
+    const lblProg = document.getElementById('lblEditPppdmProgram');
+    const lblPenc = document.getElementById('lblEditPppdmPencapaian');
+
+    if (jenis === 'PENSIJILAN') {
+        if (divPenyedia) divPenyedia.classList.remove('hidden');
+        if (colPeringkat) colPeringkat.classList.add('hidden');
+        if (lblProg) lblProg.textContent = 'NAMA SIJIL / PROGRAM';
+        if (lblPenc) lblPenc.textContent = 'TAHAP / SKOR';
+    } else {
+        if (divPenyedia) divPenyedia.classList.add('hidden');
+        if (colPeringkat) colPeringkat.classList.remove('hidden');
+        if (lblProg) lblProg.textContent = 'NAMA PERTANDINGAN / PROGRAM';
+        if (lblPenc) lblPenc.textContent = 'PENCAPAIAN';
+    }
+};
+
+window.simpanEditPencapaianPppdm = async function() {
+    if (editPencapaianSubmitBusy) return;
+
+    const id = document.getElementById('editPppdmIdPencapaian')?.value || '';
+    const existingItem = allPencapaianRecords.find(r => String(r.id) === String(id));
+    if (!id || !existingItem || !canEditPencapaianRecord(existingItem)) {
+        return;
+    }
+
+    const jenisInput = document.querySelector('input[name="editPppdmRadioJenis"]:checked');
+    const jenis = jenisInput ? toUpperText(jenisInput.value) : 'PERTANDINGAN';
+    const kodSekolah = toUpperText(document.getElementById('editPppdmKodSekolah')?.value);
+    const kategori = toUpperText(document.getElementById('editPppdmKategori')?.value);
+    const namaPeserta = toUpperText(document.getElementById('editPppdmNamaPeserta')?.value);
+    const namaProgram = toUpperText(document.getElementById('editPppdmNamaProgram')?.value);
+    const tahun = parseInt(document.getElementById('editPppdmTahun')?.value || '', 10);
+    const pencapaian = toUpperText(document.getElementById('editPppdmPencapaian')?.value);
+    const manualUrl = (document.getElementById('editPppdmPautanBukti')?.value || '').trim();
+    const fileInput = document.getElementById('editPppdmInputFile');
+    const file = fileInput && fileInput.files ? fileInput.files[0] : null;
+    const btn = document.getElementById('btnSimpanEditPppdmPencapaian');
+
+    if (!kodSekolah || !kategori || !namaPeserta || !namaProgram || Number.isNaN(tahun) || !pencapaian) {
+        Swal.fire('MAKLUMAT TIDAK LENGKAP', 'SILA LENGKAPKAN SEMUA RUANGAN WAJIB SEBELUM MENYIMPAN.', 'warning');
+        return;
+    }
+
+    const maxMb = APP_CONFIG && APP_CONFIG.UPLOADS && typeof APP_CONFIG.UPLOADS.MAX_FILE_SIZE_MB === 'number'
+        ? APP_CONFIG.UPLOADS.MAX_FILE_SIZE_MB
+        : 5;
+
+    if (file && file.size > maxMb * 1024 * 1024) {
+        Swal.fire('FAIL TERLALU BESAR', `MAKSIMUM SAIZ FAIL ADALAH ${maxMb}MB.`, 'warning');
+        return;
+    }
+
+    editPencapaianSubmitBusy = true;
+    if (btn) btn.disabled = true;
+    if (typeof toggleLoading === 'function') toggleLoading(true);
+
+    try {
+        let finalProofUrl = manualUrl;
+        if (file) {
+            finalProofUrl = await uploadFileToDrive(file);
+        }
+
+        const payload = {
+            kod_sekolah: kodSekolah,
+            kategori: kategori,
+            nama_peserta: namaPeserta,
+            nama_pertandingan: namaProgram,
+            tahun: tahun,
+            pencapaian: pencapaian,
+            pautan_bukti: finalProofUrl,
+            jenis_rekod: jenis
+        };
+
+        if (kategori === 'GURU') {
+            payload.jawatan = toUpperText(document.getElementById('editPppdmJawatan')?.value) || null;
+        } else {
+            payload.jawatan = null;
+        }
+
+        if (jenis === 'PENSIJILAN') {
+            payload.penyedia = toUpperText(document.getElementById('editPppdmPenyedia')?.value) || 'LAIN-LAIN';
+            payload.peringkat = 'ANTARABANGSA';
+        } else {
+            payload.peringkat = toUpperText(document.getElementById('editPppdmPeringkat')?.value) || 'NEGERI';
+            payload.penyedia = existingItem.penyedia || 'LAIN-LAIN';
+        }
+
+        await AchievementService.update(id, payload);
+        if (typeof toggleLoading === 'function') toggleLoading(false);
+
+        window.closeModalEditPencapaianPppdm();
+        await fetchData();
+
+        Swal.fire({
+            icon: 'success',
+            title: 'REKOD DIKEMAS KINI',
+            text: 'PERUBAHAN REKOD PENCAPAIAN TELAH BERJAYA DISIMPAN.',
+            timer: 1500,
+            showConfirmButton: false
+        });
+    } catch (err) {
+        if (typeof toggleLoading === 'function') toggleLoading(false);
+        Swal.fire('RALAT KEMAS KINI', toUpperText(err && err.message, 'GAGAL MENGEMAS KINI REKOD PENCAPAIAN.'), 'error');
+    } finally {
+        editPencapaianSubmitBusy = false;
+        if (btn) btn.disabled = false;
+    }
+};
+
+window.padamRekodPencapaianKeseluruhan = async function(id) {
+    if (!isPppdmAdminUser() || pencapaianSubmitBusy || !id) return;
+
+    const confirmRes = await Swal.fire({
+        title: 'PADAM REKOD PENCAPAIAN?',
+        text: 'TINDAKAN INI AKAN MEMADAM REKOD INI SECARA KEKAL DARIPADA PANGKALAN DATA.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#ef4444',
+        confirmButtonText: 'YA, PADAM',
+        cancelButtonText: 'BATAL'
+    });
+
+    if (!confirmRes || !confirmRes.isConfirmed) return;
+
+    pencapaianSubmitBusy = true;
+    try {
+        await AchievementService.delete(id);
+        await fetchData();
 
         Swal.fire({
             icon: 'success',
