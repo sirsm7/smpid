@@ -45,7 +45,7 @@
     <div class="flex-grow overflow-y-auto custom-scrollbar bg-slate-50 min-h-dvh pb-20">
         <main class="max-w-7xl mx-auto px-4 py-6">
 
-            <div class="flex space-x-1 bg-white p-1 rounded-xl shadow-sm border border-slate-200 mb-6 sticky top-2 z-40 mx-auto max-w-3xl overflow-x-auto">
+            <div class="flex space-x-1 bg-white p-1 rounded-xl shadow-sm border border-slate-200 mb-6 sticky top-[4.5rem] z-40 mx-auto max-w-3xl overflow-x-auto">
                 <button type="button" onclick="switchTab('analisa')" id="btn-analisa" class="tab-btn active flex-1 min-h-[44px] px-3 py-2.5 text-xs md:text-sm font-bold rounded-lg text-center uppercase whitespace-nowrap">
                     <i class="fas fa-chart-pie me-1 md:me-2"></i> Analisa
                 </button>
@@ -343,29 +343,29 @@
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div class="glass-card p-4 border-l-4 border-indigo-600 flex items-center justify-between">
                         <div>
-                            <p class="text-[10px] font-black text-slate-400 uppercase tracking-wider">Rekod Keseluruhan (<span id="lbl-pencapaian-year">-</span>)</p>
+                            <p class="text-[10px] font-black text-slate-400 uppercase tracking-wider">Rekod PPPDM (<span id="lbl-pencapaian-year">-</span>)</p>
                             <h3 id="kpi-all-pencapaian-total" class="text-2xl font-black text-slate-800 mt-1">0</h3>
                         </div>
                         <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-lg shrink-0">
                             <i class="fas fa-database"></i>
                         </div>
                     </div>
-                    <div class="glass-card p-4 border-l-4 border-emerald-500 flex items-center justify-between">
+                    <div class="glass-card p-4 border-l-4 border-blue-500 flex items-center justify-between">
                         <div>
-                            <p class="text-[10px] font-black text-emerald-600 uppercase tracking-wider">Dalam Senarai PPPDM</p>
-                            <h3 id="kpi-all-pencapaian-pppdm" class="text-2xl font-black text-emerald-700 mt-1">0</h3>
+                            <p class="text-[10px] font-black text-blue-600 uppercase tracking-wider">Pencapaian Negeri</p>
+                            <h3 id="kpi-all-pencapaian-negeri" class="text-2xl font-black text-blue-700 mt-1">0</h3>
                         </div>
-                        <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg shrink-0">
-                            <i class="fas fa-check-circle"></i>
+                        <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-lg shrink-0">
+                            <i class="fas fa-award"></i>
                         </div>
                     </div>
-                    <div class="glass-card p-4 border-l-4 border-amber-500 flex items-center justify-between">
+                    <div class="glass-card p-4 border-l-4 border-purple-500 flex items-center justify-between">
                         <div>
-                            <p class="text-[10px] font-black text-amber-600 uppercase tracking-wider">Luar Senarai PPPDM</p>
-                            <h3 id="kpi-all-pencapaian-luar" class="text-2xl font-black text-amber-700 mt-1">0</h3>
+                            <p class="text-[10px] font-black text-purple-600 uppercase tracking-wider">Pencapaian Kebangsaan</p>
+                            <h3 id="kpi-all-pencapaian-kebangsaan" class="text-2xl font-black text-purple-700 mt-1">0</h3>
                         </div>
-                        <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-lg shrink-0">
-                            <i class="fas fa-exclamation-triangle"></i>
+                        <div class="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center text-lg shrink-0">
+                            <i class="fas fa-medal"></i>
                         </div>
                     </div>
                 </div>
@@ -374,8 +374,8 @@
                     <div class="px-6 py-4 border-b border-slate-100 bg-slate-50 space-y-3">
                         <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
                             <h3 class="font-bold text-slate-800 flex items-center gap-2 text-sm uppercase">
-                                <div class="p-2 bg-amber-100 rounded-lg text-amber-600"><i class="fas fa-award"></i></div>
-                                Rekod Keseluruhan Pencapaian Tahun <span id="badgePencapaianYearTitle" class="text-indigo-600 font-black">-</span>
+                                <div class="p-2 bg-amber-100 rounded-lg text-amber-600"><i class="fas fa-trophy"></i></div>
+                                Rekod Keseluruhan Penyertaan &amp; Pencapaian Tahun <span id="badgePencapaianYearTitle" class="text-indigo-600 font-black">-</span>
                             </h3>
                             <button type="button" onclick="downloadAllPencapaianCSV()" class="min-h-[44px] bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg text-xs font-bold uppercase transition flex items-center gap-2 shadow-sm whitespace-nowrap">
                                 <i class="fas fa-download"></i> Eksport CSV
@@ -387,23 +387,19 @@
                                 <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none"></i>
                                 <input type="text" id="searchPencapaianPppdm" placeholder="CARI KOD, SEKOLAH, PESERTA, PROGRAM..." oninput="this.value = this.value.toUpperCase(); renderAllPencapaianTable()" class="w-full min-h-[44px] pl-9 pr-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold uppercase outline-none focus:border-indigo-500">
                             </div>
-                            <select id="filterPencapaianTahun" aria-label="Pilih Tahun Rekod Pencapaian" onchange="setTahunAnalisa(this.value)" class="min-h-[44px] px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50/60 text-indigo-900 text-xs font-black uppercase outline-none focus:border-indigo-500">
+                            <select id="filterPencapaianTahun" aria-label="Pilih Tahun Rekod PPPDM" onchange="setTahunAnalisa(this.value)" class="min-h-[44px] px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50/60 text-indigo-900 text-xs font-black uppercase outline-none focus:border-indigo-500">
                                 <option value="">MEMUATKAN TAHUN...</option>
                             </select>
-                            <select id="filterPencapaianStatusPppdm" aria-label="Tapis Status Senarai PPPDM" onchange="renderAllPencapaianTable()" class="min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold uppercase outline-none focus:border-indigo-500">
-                                <option value="ALL">SEMUA STATUS REKOD</option>
-                                <option value="PPPDM">DALAM SENARAI PPPDM</option>
-                                <option value="LUAR">LUAR SENARAI PPPDM</option>
+                            <select id="filterPencapaianProgram" aria-label="Tapis Pertandingan PPPDM" onchange="renderAllPencapaianTable()" class="min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold uppercase outline-none focus:border-indigo-500">
+                                <option value="ALL">SEMUA PERTANDINGAN</option>
                             </select>
-                            <select id="filterPencapaianKategori" aria-label="Tapis Kategori Peserta" onchange="renderAllPencapaianTable()" class="min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold uppercase outline-none focus:border-indigo-500">
-                                <option value="ALL">SEMUA KATEGORI</option>
-                                <option value="MURID">MURID</option>
-                                <option value="GURU">GURU</option>
-                                <option value="SEKOLAH">SEKOLAH</option>
-                                <option value="PEGAWAI">PEGAWAI PPD</option>
-                                <option value="PPD">UNIT PPD</option>
+                            <select id="filterPencapaianPeringkat" aria-label="Tapis Tahap Peringkat PPPDM" onchange="renderAllPencapaianTable()" class="min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold uppercase outline-none focus:border-indigo-500">
+                                <option value="ALL">SEMUA PERINGKAT &amp; TAHAP</option>
+                                <option value="KEBANGSAAN">KEBANGSAAN</option>
+                                <option value="NEGERI">NEGERI</option>
+                                <option value="PENYERTAAN">PENYERTAAN SAHAJA</option>
                             </select>
-                            <select id="filterPencapaianJenis" aria-label="Tapis Jenis Sekolah Pencapaian" onchange="setJenisSekolahFilter(this.value)" class="min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold uppercase outline-none focus:border-indigo-500">
+                            <select id="filterPencapaianJenis" aria-label="Tapis Jenis Sekolah PPPDM" onchange="setJenisSekolahFilter(this.value)" class="min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold uppercase outline-none focus:border-indigo-500">
                                 <option value="ALL">SEMUA SEKOLAH (SR &amp; SM)</option>
                                 <option value="SM">SEKOLAH MENENGAH (SM)</option>
                                 <option value="SR">SEKOLAH RENDAH (SR)</option>
@@ -416,17 +412,16 @@
                             <thead class="text-xs text-slate-500 uppercase bg-slate-50 border-b border-slate-200 sticky top-0 z-10 shadow-sm">
                                 <tr>
                                     <th class="px-4 py-3 font-bold bg-slate-50 text-center w-12">Bil</th>
-                                    <th class="px-4 py-3 font-bold bg-slate-50 min-w-[180px]">Kod &amp; Sekolah</th>
-                                    <th class="px-4 py-3 font-bold bg-slate-50 min-w-[160px]">Kategori &amp; Peserta</th>
-                                    <th class="px-4 py-3 font-bold bg-slate-50 min-w-[220px]">Pertandingan / Program</th>
+                                    <th class="px-4 py-3 font-bold bg-slate-50 min-w-[200px]">Kod &amp; Nama Sekolah</th>
+                                    <th class="px-4 py-3 font-bold bg-slate-50 min-w-[220px]">Pertandingan / Program PPPDM</th>
                                     <th class="px-4 py-3 font-bold bg-slate-50 text-center">Peringkat</th>
                                     <th class="px-4 py-3 font-bold bg-slate-50 text-center">Pencapaian</th>
-                                    <th class="px-4 py-3 font-bold bg-slate-50 text-center w-16">Bukti</th>
+                                    <th class="px-4 py-3 font-bold bg-slate-50 min-w-[160px]">Peserta / Pasukan</th>
                                     <th class="px-4 py-3 font-bold bg-slate-50 text-center w-28">Tindakan</th>
                                 </tr>
                             </thead>
                             <tbody id="tbodyAllPencapaianPppdm" class="divide-y divide-slate-100 bg-white uppercase">
-                                <tr><td colspan="8" class="p-8 text-center text-slate-400 italic">Memuatkan rekod pencapaian...</td></tr>
+                                <tr><td colspan="7" class="p-8 text-center text-slate-400 italic">Memuatkan rekod PPPDM...</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -701,94 +696,53 @@
                     <div class="bg-amber-500 px-6 py-4 flex items-center justify-between text-slate-950 shrink-0">
                         <div class="flex items-center gap-2.5 min-w-0">
                             <i class="fas fa-edit text-slate-900"></i>
-                            <h3 class="font-black text-sm uppercase tracking-wider truncate">Edit Rekod Pencapaian</h3>
+                            <h3 class="font-black text-sm uppercase tracking-wider truncate">Edit Rekod Penyertaan &amp; Pencapaian PPPDM</h3>
                         </div>
                         <button type="button" onclick="closeModalEditPencapaianPppdm()" class="min-w-[44px] min-h-[44px] rounded-xl hover:bg-amber-400 flex items-center justify-center text-slate-950 text-xl font-bold transition">&times;</button>
                     </div>
 
                     <div class="p-6 overflow-y-auto custom-scrollbar">
                         <form id="formEditPencapaianPppdm" onsubmit="event.preventDefault(); simpanEditPencapaianPppdm();" class="space-y-4">
-                            <input type="hidden" id="editPppdmIdPencapaian">
-
-                            <div class="flex justify-center gap-6 bg-slate-50 p-3 rounded-2xl border border-slate-200">
-                                <label class="min-h-[44px] flex items-center gap-2 cursor-pointer">
-                                    <input type="radio" name="editPppdmRadioJenis" id="editPppdmRadioPertandingan" value="PERTANDINGAN" onchange="toggleEditPppdmJenis()" class="w-4 h-4 accent-amber-500">
-                                    <span class="text-xs font-black text-slate-700">PERTANDINGAN</span>
-                                </label>
-                                <label class="min-h-[44px] flex items-center gap-2 cursor-pointer">
-                                    <input type="radio" name="editPppdmRadioJenis" id="editPppdmRadioPensijilan" value="PENSIJILAN" onchange="toggleEditPppdmJenis()" class="w-4 h-4 accent-amber-500">
-                                    <span class="text-xs font-black text-slate-700">PENSIJILAN</span>
-                                </label>
-                            </div>
+                            <input type="hidden" id="editPppdmPenyertaanId">
 
                             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                                 <div class="md:col-span-2">
-                                    <label for="editPppdmKodSekolah" class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Sekolah / Institusi</label>
+                                    <label for="editPppdmKodSekolah" class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Sekolah</label>
                                     <select id="editPppdmKodSekolah" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold uppercase bg-white outline-none focus:border-amber-500" required></select>
-                                </div>
-                                <div>
-                                    <label for="editPppdmKategori" class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Kategori</label>
-                                    <select id="editPppdmKategori" onchange="toggleEditPppdmKategori()" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold uppercase bg-white outline-none focus:border-amber-500" required>
-                                        <option value="MURID">MURID</option>
-                                        <option value="GURU">GURU</option>
-                                        <option value="SEKOLAH">SEKOLAH</option>
-                                        <option value="PEGAWAI">PEGAWAI PPD</option>
-                                        <option value="PPD">UNIT PPD</option>
-                                    </select>
-                                </div>
-                            </div>
-
-                            <div>
-                                <label for="editPppdmNamaPeserta" class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Nama Peserta / Sekolah</label>
-                                <input type="text" id="editPppdmNamaPeserta" oninput="this.value = this.value.toUpperCase()" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold uppercase bg-white outline-none focus:border-amber-500" required>
-                            </div>
-
-                            <div id="divEditPppdmJawatan" class="hidden">
-                                <label for="editPppdmJawatan" class="block text-[10px] font-black text-amber-700 uppercase tracking-wider mb-1">Jawatan Guru</label>
-                                <select id="editPppdmJawatan" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 text-xs font-bold uppercase outline-none focus:border-amber-500"></select>
-                            </div>
-
-                            <div id="divEditPppdmPenyedia" class="hidden">
-                                <label for="editPppdmPenyedia" class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Penyedia Pensijilan</label>
-                                <select id="editPppdmPenyedia" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold uppercase bg-white outline-none focus:border-amber-500"></select>
-                            </div>
-
-                            <div>
-                                <div class="flex items-center justify-between gap-2 mb-1">
-                                    <label for="editPppdmNamaProgram" id="lblEditPppdmProgram" class="block text-[10px] font-black text-slate-500 uppercase tracking-wider">Nama Pertandingan / Program</label>
-                                    <span class="text-[9px] font-bold text-indigo-600 uppercase">Pilih dari senarai PPPDM atau sunting terus</span>
-                                </div>
-                                <input type="text" id="editPppdmNamaProgram" list="datalistProgramPppdmEdit" oninput="this.value = this.value.toUpperCase()" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold uppercase bg-white outline-none focus:border-amber-500" required>
-                                <datalist id="datalistProgramPppdmEdit"></datalist>
-                            </div>
-
-                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                                <div id="divEditPppdmColPeringkat">
-                                    <label for="editPppdmPeringkat" class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Peringkat</label>
-                                    <select id="editPppdmPeringkat" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold uppercase bg-white outline-none focus:border-amber-500"></select>
                                 </div>
                                 <div>
                                     <label for="editPppdmTahun" class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Tahun</label>
                                     <select id="editPppdmTahun" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-black uppercase bg-white outline-none focus:border-amber-500" required></select>
                                 </div>
+                            </div>
+
+                            <div>
+                                <label for="editPppdmProgramId" class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Pertandingan / Program PPPDM</label>
+                                <select id="editPppdmProgramId" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold uppercase bg-white outline-none focus:border-amber-500" required></select>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div>
-                                    <label for="editPppdmPencapaian" id="lblEditPppdmPencapaian" class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Pencapaian</label>
-                                    <input type="text" id="editPppdmPencapaian" list="senaraiTahapPencapaianPppdm" oninput="this.value = this.value.toUpperCase()" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold uppercase bg-white outline-none focus:border-amber-500" required>
+                                    <label for="editPppdmPeringkat" class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Peringkat / Tahap</label>
+                                    <select id="editPppdmPeringkat" onchange="toggleEditPppdmPeringkat()" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-black uppercase bg-white outline-none focus:border-amber-500" required>
+                                        <option value="PENYERTAAN">PENYERTAAN SAHAJA</option>
+                                        <option value="NEGERI">NEGERI</option>
+                                        <option value="KEBANGSAAN">KEBANGSAAN</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="editPppdmPencapaian" class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Pencapaian</label>
+                                    <input type="text" id="editPppdmPencapaian" list="senaraiTahapPencapaianPppdm" placeholder="CONTOH: JOHAN / EMAS / PENYERTAAN" oninput="this.value = this.value.toUpperCase()" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold uppercase bg-white outline-none focus:border-amber-500">
                                 </div>
                             </div>
 
-                            <div class="bg-amber-50 p-4 rounded-2xl border border-amber-200 space-y-3">
-                                <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <label for="editPppdmInputFile" class="text-[10px] font-black text-amber-800 uppercase tracking-wider">Muat Naik Bukti Baharu (Pilihan)</label>
-                                    <a id="currentProofLinkPppdmEdit" href="#" target="_blank" rel="noopener noreferrer" class="min-h-[36px] text-[10px] font-bold text-blue-600 hover:text-blue-800 inline-flex items-center gap-1.5 bg-white px-3 py-1 rounded-lg border border-slate-200 transition">
-                                        <i class="fas fa-external-link-alt"></i> Lihat Bukti Asal
-                                    </a>
-                                </div>
-                                <input type="file" id="editPppdmInputFile" accept=".pdf, image/jpeg, image/png" class="block w-full min-h-[44px] text-xs text-amber-800 font-medium file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-[10px] file:font-black file:bg-amber-200 file:text-amber-900 hover:file:bg-amber-300 cursor-pointer bg-white border border-amber-200 rounded-full">
-                                <div>
-                                    <label for="editPppdmPautanBukti" class="block text-[9px] font-bold text-slate-500 uppercase tracking-wider mb-1">Atau Kemas Kini Pautan Bukti (URL)</label>
-                                    <input type="url" id="editPppdmPautanBukti" placeholder="HTTPS://..." class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-amber-200 bg-white text-xs font-medium normal-case outline-none focus:border-amber-500">
-                                </div>
+                            <div>
+                                <label for="editPppdmNamaPeserta" class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Nama Peserta / Pasukan (Pilihan)</label>
+                                <input type="text" id="editPppdmNamaPeserta" placeholder="KOSONGKAN UNTUK GUNA NAMA SEKOLAH" oninput="this.value = this.value.toUpperCase()" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold uppercase bg-white outline-none focus:border-amber-500">
+                            </div>
+
+                            <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-[11px] text-amber-900 font-semibold">
+                                <i class="fas fa-shield-alt text-amber-600 mr-1.5"></i> Rekod ini disimpan terus dalam pangkalan data PPPDM tanpa mengubah rekod Kemenjadian pegawai.
                             </div>
 
                             <div class="flex justify-end gap-2 pt-2">
@@ -807,7 +761,7 @@
         </main>
     </div>
 
-    <script type="module" src="/modules/pppdm/script.js?v=2026.10"></script>
+    <script type="module" src="/modules/pppdm/script.js?v=2026.11"></script>
 
     <script>
         const referrer = document.referrer || '';
