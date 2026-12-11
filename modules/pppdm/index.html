@@ -370,9 +370,14 @@
                                 <div class="p-2 bg-amber-100 rounded-lg text-amber-600"><i class="fas fa-trophy"></i></div>
                                 Rekod Keseluruhan Penyertaan &amp; Pencapaian Tahun <span id="badgePencapaianYearTitle" class="text-indigo-600 font-black">-</span>
                             </h3>
-                            <button type="button" onclick="downloadAllPencapaianCSV()" class="min-h-[44px] bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg text-xs font-bold uppercase transition flex items-center gap-2 shadow-sm whitespace-nowrap">
-                                <i class="fas fa-download"></i> Eksport CSV
-                            </button>
+                            <div class="flex flex-wrap items-center gap-2 w-full md:w-auto">
+                                <button type="button" id="btnQuickFilterPenyertaan" onclick="toggleQuickPenyertaanFilter()" class="min-h-[44px] bg-white hover:bg-amber-50 text-slate-700 border border-slate-300 px-4 py-2 rounded-lg text-xs font-bold uppercase transition flex items-center gap-2 shadow-sm whitespace-nowrap">
+                                    <i class="fas fa-filter text-amber-500"></i> Penyertaan Sahaja
+                                </button>
+                                <button type="button" onclick="downloadAllPencapaianCSV()" class="min-h-[44px] bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg text-xs font-bold uppercase transition flex items-center gap-2 shadow-sm whitespace-nowrap">
+                                    <i class="fas fa-download"></i> Eksport CSV
+                                </button>
+                            </div>
                         </div>
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
@@ -398,12 +403,32 @@
                                 <option value="SR">SEKOLAH RENDAH (SR)</option>
                             </select>
                         </div>
+
+                        <div id="bulkActionsPppdmPencapaian" class="hidden pt-2 border-t border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-[11px] font-black text-indigo-800 bg-indigo-50 border border-indigo-200 px-3 py-1.5 rounded-lg uppercase">
+                                    <i class="fas fa-check-square mr-1.5 text-indigo-600"></i><span id="countSelectedPppdmPencapaian">0</span> Rekod Dipilih
+                                </span>
+                                <button type="button" onclick="selectVisiblePenyertaanPppdm()" class="min-h-[40px] px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-[11px] font-bold uppercase transition">
+                                    Pilih Semua Penyertaan Paparan
+                                </button>
+                                <button type="button" onclick="clearSelectedPppdmPencapaian()" class="min-h-[40px] px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-300 text-[11px] font-bold uppercase transition">
+                                    Nyahpilih
+                                </button>
+                            </div>
+                            <button type="button" onclick="openModalBulkEditPencapaianPppdm()" class="min-h-[44px] px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black uppercase tracking-wider shadow-md transition flex items-center justify-center gap-2">
+                                <i class="fas fa-edit"></i> Edit Pukal Terpilih
+                            </button>
+                        </div>
                     </div>
 
                     <div class="overflow-x-auto max-h-[600px] custom-scrollbar">
                         <table class="w-full text-sm text-left relative">
                             <thead class="text-xs text-slate-500 uppercase bg-slate-50 border-b border-slate-200 sticky top-0 z-10 shadow-sm">
                                 <tr>
+                                    <th id="thBulkSelectPppdmPencapaian" class="hidden px-3 py-3 font-bold bg-slate-50 text-center w-11">
+                                        <input type="checkbox" id="selectAllPppdmPencapaian" aria-label="Pilih Semua Rekod Paparan" onchange="toggleSelectAllPppdmPencapaian(this)" class="w-4 h-4 accent-indigo-600 cursor-pointer rounded">
+                                    </th>
                                     <th class="px-3 py-3 font-bold bg-slate-50 text-center cell-bil cell-nowrap">Bil</th>
                                     <th class="px-4 py-3 font-bold bg-slate-50 th-wrap cell-multiword">Kod &amp; Nama Sekolah</th>
                                     <th class="px-4 py-3 font-bold bg-slate-50 th-wrap cell-multiword">Pertandingan / Program PPPDM</th>
@@ -752,6 +777,98 @@
                 </div>
             </div>
 
+            <div id="modalBulkEditPencapaianPppdm" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 backdrop-blur-sm p-4">
+                <div class="bg-white w-full max-w-2xl rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92dvh]">
+                    <div class="bg-indigo-700 px-6 py-4 flex items-center justify-between text-white shrink-0">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <i class="fas fa-layer-group text-amber-300"></i>
+                            <h3 class="font-black text-sm uppercase tracking-wider truncate">Edit Pukal Rekod Penyertaan &amp; Pencapaian</h3>
+                        </div>
+                        <button type="button" onclick="closeModalBulkEditPencapaianPppdm()" class="min-w-[44px] min-h-[44px] rounded-xl hover:bg-indigo-600 flex items-center justify-center text-white text-xl font-bold transition">&times;</button>
+                    </div>
+
+                    <div class="p-6 overflow-y-auto custom-scrollbar">
+                        <form id="formBulkEditPencapaianPppdm" onsubmit="event.preventDefault(); simpanBulkEditPencapaianPppdm();" class="space-y-4">
+                            <div class="bg-indigo-50 border border-indigo-200 rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                <div class="text-xs text-indigo-950 font-bold uppercase">
+                                    <i class="fas fa-check-circle text-indigo-600 mr-1.5"></i>Jumlah Rekod Terpilih: <span id="bulkEditSelectedCountBadge" class="font-black text-indigo-700">0 Rekod</span>
+                                </div>
+                                <span id="bulkEditBreakdownText" class="text-[10px] font-bold text-slate-600 uppercase">0 Penyertaan</span>
+                            </div>
+
+                            <p class="text-[11px] text-slate-500 font-semibold leading-relaxed">
+                                Tandakan kotak semak di sebelah kiri medan yang ingin dikemas kini sahaja. Medan yang tidak ditandakan akan mengekalkan nilai asal setiap rekod.
+                            </p>
+
+                            <div class="space-y-3">
+                                <div class="p-3.5 rounded-2xl border border-slate-200 bg-slate-50 space-y-2">
+                                    <label class="inline-flex items-center gap-2.5 cursor-pointer text-xs font-black text-slate-700 uppercase">
+                                        <input type="checkbox" id="chkBulkPppdmProgram" onchange="toggleBulkFieldState('chkBulkPppdmProgram', 'bulkEditPppdmProgramId')" class="w-4 h-4 accent-indigo-600 rounded">
+                                        <span>Pertandingan / Program PPPDM</span>
+                                    </label>
+                                    <select id="bulkEditPppdmProgramId" disabled class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold uppercase bg-white disabled:bg-slate-100 disabled:text-slate-400 outline-none focus:border-indigo-500">
+                                        <option value="">-- PILIH PERTANDINGAN --</option>
+                                    </select>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div class="p-3.5 rounded-2xl border border-slate-200 bg-slate-50 space-y-2">
+                                        <label class="inline-flex items-center gap-2.5 cursor-pointer text-xs font-black text-slate-700 uppercase">
+                                            <input type="checkbox" id="chkBulkPppdmPeringkat" onchange="toggleBulkFieldState('chkBulkPppdmPeringkat', 'bulkEditPppdmPeringkat'); onChangeBulkEditPppdmPeringkat();" class="w-4 h-4 accent-indigo-600 rounded">
+                                            <span>Peringkat / Tahap</span>
+                                        </label>
+                                        <select id="bulkEditPppdmPeringkat" disabled onchange="onChangeBulkEditPppdmPeringkat()" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-black uppercase bg-white disabled:bg-slate-100 disabled:text-slate-400 outline-none focus:border-indigo-500">
+                                            <option value="PENYERTAAN">PENYERTAAN SAHAJA</option>
+                                            <option value="NEGERI">NEGERI</option>
+                                            <option value="KEBANGSAAN">KEBANGSAAN</option>
+                                        </select>
+                                    </div>
+
+                                    <div class="p-3.5 rounded-2xl border border-slate-200 bg-slate-50 space-y-2">
+                                        <label class="inline-flex items-center gap-2.5 cursor-pointer text-xs font-black text-slate-700 uppercase">
+                                            <input type="checkbox" id="chkBulkPppdmPencapaian" onchange="toggleBulkFieldState('chkBulkPppdmPencapaian', 'bulkEditPppdmPencapaian')" class="w-4 h-4 accent-indigo-600 rounded">
+                                            <span>Pencapaian</span>
+                                        </label>
+                                        <input type="text" id="bulkEditPppdmPencapaian" disabled list="senaraiTahapPencapaianPppdm" placeholder="CONTOH: JOHAN / EMAS / PENYERTAAN" oninput="this.value = this.value.toUpperCase()" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold uppercase bg-white disabled:bg-slate-100 disabled:text-slate-400 outline-none focus:border-indigo-500">
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div class="p-3.5 rounded-2xl border border-slate-200 bg-slate-50 space-y-2">
+                                        <label class="inline-flex items-center gap-2.5 cursor-pointer text-xs font-black text-slate-700 uppercase">
+                                            <input type="checkbox" id="chkBulkPppdmTahun" onchange="toggleBulkFieldState('chkBulkPppdmTahun', 'bulkEditPppdmTahun')" class="w-4 h-4 accent-indigo-600 rounded">
+                                            <span>Tahun Rekod</span>
+                                        </label>
+                                        <select id="bulkEditPppdmTahun" disabled class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-black uppercase bg-white disabled:bg-slate-100 disabled:text-slate-400 outline-none focus:border-indigo-500"></select>
+                                    </div>
+
+                                    <div class="p-3.5 rounded-2xl border border-slate-200 bg-slate-50 space-y-2">
+                                        <label class="inline-flex items-center gap-2.5 cursor-pointer text-xs font-black text-slate-700 uppercase">
+                                            <input type="checkbox" id="chkBulkPppdmNamaPeserta" onchange="toggleBulkFieldState('chkBulkPppdmNamaPeserta', 'bulkEditPppdmNamaPeserta')" class="w-4 h-4 accent-indigo-600 rounded">
+                                            <span>Nama Peserta / Pasukan</span>
+                                        </label>
+                                        <input type="text" id="bulkEditPppdmNamaPeserta" disabled placeholder="KOSONGKAN UNTUK GUNA NAMA SEKOLAH" oninput="this.value = this.value.toUpperCase()" class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold uppercase bg-white disabled:bg-slate-100 disabled:text-slate-400 outline-none focus:border-indigo-500">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-[11px] text-amber-900 font-semibold">
+                                <i class="fas fa-exclamation-triangle text-amber-600 mr-1.5"></i> Perubahan pukal akan terus dikemas kini ke pangkalan data bagi semua rekod yang ditandakan.
+                            </div>
+
+                            <div class="flex justify-end gap-2 pt-2">
+                                <button type="button" onclick="closeModalBulkEditPencapaianPppdm()" class="min-h-[44px] px-5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-600 text-xs font-bold uppercase transition">
+                                    Batal
+                                </button>
+                                <button type="submit" id="btnSimpanBulkEditPppdmPencapaian" class="min-h-[44px] px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black uppercase tracking-wider shadow-md transition flex items-center gap-2">
+                                    <i class="fas fa-save"></i> Simpan Edit Pukal
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
             <div id="modalEditProgramPppdm" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 backdrop-blur-sm p-4">
                 <div class="bg-white w-full max-w-xl rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]">
                     <div class="bg-indigo-700 px-6 py-4 flex items-center justify-between text-white shrink-0">
@@ -797,7 +914,7 @@
         </main>
     </div>
 
-    <script type="module" src="/modules/pppdm/script.js?v=2026.15"></script>
+    <script type="module" src="/modules/pppdm/script.js?v=2026.16"></script>
 
     <script>
         const referrer = document.referrer || '';

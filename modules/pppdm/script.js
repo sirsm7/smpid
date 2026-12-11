@@ -1,12 +1,3 @@
-/**
- * modules/pppdm/script.js
- * Logik Papan Pemuka Analisa PPPDM (Modular Version - Diperluaskan dengan Tab Program & Kad SR/SM)
- * --- UPDATE V2.1 (RBAC DAERAH) ---
- * 1. Tapisan Global: Mengimplementasikan tapisan berasaskan daerah (PPD_MAPPING).
- * 2. Pembersihan Hardcode: Menukar rujukan statik 'M030' kepada senarai dinamik PPD.
- * 3. Filter Interaktif Daerah: Dihidupkan untuk SUPER_ADMIN & JPNMEL. Data Program & KPI kini dinamik mengikut daerah!
- */
-
 import { envReady } from '/js/config/config.js';
 import { initDatabaseClient, getDatabaseClient } from '/js/core/db.js';
 import { APP_CONFIG } from '/js/config/app.config.js';
@@ -41,6 +32,8 @@ let penyertaanSubmitBusy = false;
 let pencapaianSubmitBusy = false;
 let editPencapaianSubmitBusy = false;
 let editProgramSubmitBusy = false;
+let selectedPppdmPencapaianIds = new Set();
+let bulkEditPencapaianSubmitBusy = false;
 const ADMIN_ROLES = ['SUPER_ADMIN', 'ADMIN', 'PPD_UNIT', 'JPNMEL'];
 const ALLOWED_PPPDM_PERINGKAT = ['NEGERI', 'KEBANGSAAN'];
 
@@ -2548,13 +2541,23 @@ window.renderAllPencapaianTable = function() {
     const tbody = document.getElementById('tbodyAllPencapaianPppdm');
     if (!tbody) return;
 
+    syncQuickFilterPenyertaanButton();
+
+    const validYearIds = new Set();
     const yearScoped = allPencapaianRecords.filter(item => {
         if (Number(item && item.tahun) !== Number(yearCurrent)) return false;
         if (activeJenisFilter !== 'ALL') {
             const sType = getSchoolType(item.kod_sekolah);
             if (sType !== activeJenisFilter) return false;
         }
+        validYearIds.add(String(item.id));
         return true;
+    });
+
+    selectedPppdmPencapaianIds.forEach(idStr => {
+        if (!validYearIds.has(idStr)) {
+            selectedPppdmPencapaianIds.delete(idStr);
+        }
     });
 
     const countNegeri = yearScoped.filter(item => item.peringkat === 'NEGERI' && Boolean(item.pencapaian)).length;
@@ -2596,22 +2599,33 @@ window.renderAllPencapaianTable = function() {
     });
 
     filteredAllPencapaianForCSV = filtered;
+    const isAdmin = isPppdmAdminUser();
+    const thBulkSelect = document.getElementById('thBulkSelectPppdmPencapaian');
+    if (thBulkSelect) {
+        if (isAdmin) {
+            thBulkSelect.classList.remove('hidden');
+        } else {
+            thBulkSelect.classList.add('hidden');
+        }
+    }
+
     clearElement(tbody);
 
     if (filtered.length === 0) {
         const emptyTr = document.createElement('tr');
         const emptyTd = document.createElement('td');
-        emptyTd.colSpan = 7;
+        emptyTd.colSpan = isAdmin ? 8 : 7;
         emptyTd.className = 'p-8 text-center text-slate-400 font-bold text-xs italic';
         emptyTd.textContent = `TIADA REKOD PENYERTAAN ATAU PENCAPAIAN PPPDM DITEMUI BAGI TAHUN ${yearCurrent}.`;
         emptyTr.appendChild(emptyTd);
         tbody.appendChild(emptyTr);
+        updateBulkSelectionPppdmUI();
         return;
     }
 
-    const isAdmin = isPppdmAdminUser();
     const fragment = document.createDocumentFragment();
     filtered.forEach((item, index) => {
+        const itemIdStr = String(item.id);
         const kodUpper = toUpperText(item.kod_sekolah);
         const namaSekolah = resolveSchoolDisplayName(kodUpper);
         const peringkatUpper = toUpperText(item.peringkat, 'PENYERTAAN');
@@ -2620,9 +2634,33 @@ window.renderAllPencapaianTable = function() {
         const pesertaDisplay = toUpperText(item.nama_peserta, '-');
 
         const tr = document.createElement('tr');
-        tr.className = hasAward
-            ? 'bg-amber-50/20 hover:bg-amber-50/50 transition border-b border-slate-100'
-            : 'hover:bg-indigo-50/40 transition border-b border-slate-100';
+        const isRowSelected = isAdmin && selectedPppdmPencapaianIds.has(itemIdStr);
+        tr.className = isRowSelected
+            ? 'bg-indigo-50/80 hover:bg-indigo-100/70 transition border-b border-indigo-200'
+            : hasAward
+                ? 'bg-amber-50/20 hover:bg-amber-50/50 transition border-b border-slate-100'
+                : 'hover:bg-indigo-50/40 transition border-b border-slate-100';
+
+        if (isAdmin) {
+            const tdCb = document.createElement('td');
+            tdCb.className = 'px-3 py-3 text-center w-11';
+            const cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.className = 'cb-pppdm-pencapaian w-4 h-4 accent-indigo-600 cursor-pointer rounded';
+            cb.value = itemIdStr;
+            cb.checked = isRowSelected;
+            cb.setAttribute('aria-label', `PILIH REKOD ${kodUpper}`);
+            cb.addEventListener('change', () => {
+                if (cb.checked) {
+                    selectedPppdmPencapaianIds.add(itemIdStr);
+                } else {
+                    selectedPppdmPencapaianIds.delete(itemIdStr);
+                }
+                updateBulkSelectionPppdmUI();
+            });
+            tdCb.appendChild(cb);
+            tr.appendChild(tdCb);
+        }
 
         const tdBil = document.createElement('td');
         tdBil.className = 'px-4 py-3 text-center text-xs font-bold text-slate-400 cell-bil cell-nowrap';
@@ -2723,6 +2761,7 @@ window.renderAllPencapaianTable = function() {
     });
 
     tbody.appendChild(fragment);
+    updateBulkSelectionPppdmUI();
 };
 
 window.downloadAllPencapaianCSV = function() {
@@ -3005,5 +3044,384 @@ window.padamRekodPencapaianKeseluruhan = async function(id) {
         Swal.fire('RALAT', toUpperText(err && err.message, 'GAGAL MEMADAM REKOD PENCAPAIAN.'), 'error');
     } finally {
         pencapaianSubmitBusy = false;
+    }
+};
+
+function syncQuickFilterPenyertaanButton() {
+    const btn = document.getElementById('btnQuickFilterPenyertaan');
+    const select = document.getElementById('filterPencapaianPeringkat');
+    if (!btn || !select) return;
+
+    const isPenyertaanOnly = select.value === 'PENYERTAAN';
+    if (isPenyertaanOnly) {
+        btn.className = 'min-h-[44px] bg-amber-500 hover:bg-amber-600 text-slate-950 border border-amber-600 px-4 py-2 rounded-lg text-xs font-black uppercase transition flex items-center gap-2 shadow-sm whitespace-nowrap';
+    } else {
+        btn.className = 'min-h-[44px] bg-white hover:bg-amber-50 text-slate-700 border border-slate-300 px-4 py-2 rounded-lg text-xs font-bold uppercase transition flex items-center gap-2 shadow-sm whitespace-nowrap';
+    }
+}
+
+window.toggleQuickPenyertaanFilter = function() {
+    const select = document.getElementById('filterPencapaianPeringkat');
+    if (!select) return;
+    select.value = select.value === 'PENYERTAAN' ? 'ALL' : 'PENYERTAAN';
+    window.renderAllPencapaianTable();
+};
+
+function updateBulkSelectionPppdmUI() {
+    const bulkBar = document.getElementById('bulkActionsPppdmPencapaian');
+    const countSpan = document.getElementById('countSelectedPppdmPencapaian');
+    const selectAllCb = document.getElementById('selectAllPppdmPencapaian');
+    const isAdmin = isPppdmAdminUser();
+
+    if (!isAdmin) {
+        if (bulkBar) bulkBar.classList.add('hidden');
+        if (selectAllCb) {
+            selectAllCb.checked = false;
+            selectAllCb.indeterminate = false;
+        }
+        return;
+    }
+
+    const totalSelected = selectedPppdmPencapaianIds.size;
+    if (countSpan) {
+        countSpan.textContent = String(totalSelected);
+    }
+
+    if (bulkBar) {
+        if (totalSelected > 0) {
+            bulkBar.classList.remove('hidden');
+        } else {
+            bulkBar.classList.add('hidden');
+        }
+    }
+
+    if (selectAllCb) {
+        const visibleItems = Array.isArray(filteredAllPencapaianForCSV) ? filteredAllPencapaianForCSV : [];
+        if (visibleItems.length === 0) {
+            selectAllCb.checked = false;
+            selectAllCb.indeterminate = false;
+        } else {
+            const selectedVisibleCount = visibleItems.filter(item =>
+                selectedPppdmPencapaianIds.has(String(item.id))
+            ).length;
+            selectAllCb.checked = selectedVisibleCount === visibleItems.length;
+            selectAllCb.indeterminate = selectedVisibleCount > 0 && selectedVisibleCount < visibleItems.length;
+        }
+    }
+}
+
+window.toggleSelectAllPppdmPencapaian = function(checkboxEl) {
+    if (!isPppdmAdminUser()) return;
+    const shouldSelect = Boolean(checkboxEl && checkboxEl.checked);
+    const visibleItems = Array.isArray(filteredAllPencapaianForCSV) ? filteredAllPencapaianForCSV : [];
+
+    visibleItems.forEach(item => {
+        const idStr = String(item.id);
+        if (shouldSelect) {
+            selectedPppdmPencapaianIds.add(idStr);
+        } else {
+            selectedPppdmPencapaianIds.delete(idStr);
+        }
+    });
+
+    window.renderAllPencapaianTable();
+};
+
+window.selectVisiblePenyertaanPppdm = function() {
+    if (!isPppdmAdminUser()) return;
+    const visibleItems = Array.isArray(filteredAllPencapaianForCSV) ? filteredAllPencapaianForCSV : [];
+    const penyertaanItems = visibleItems.filter(item => item.peringkat === 'PENYERTAAN');
+
+    if (penyertaanItems.length === 0) {
+        Swal.fire('TIADA REKOD PENYERTAAN', 'TIADA REKOD BERSTATUS PENYERTAAN SAHAJA DALAM PAPARAN SEMASA.', 'info');
+        return;
+    }
+
+    penyertaanItems.forEach(item => {
+        selectedPppdmPencapaianIds.add(String(item.id));
+    });
+
+    window.renderAllPencapaianTable();
+};
+
+window.clearSelectedPppdmPencapaian = function() {
+    selectedPppdmPencapaianIds.clear();
+    window.renderAllPencapaianTable();
+};
+
+window.toggleBulkFieldState = function(checkboxId, targetId) {
+    const chk = document.getElementById(checkboxId);
+    const target = document.getElementById(targetId);
+    if (!chk || !target) return;
+
+    target.disabled = !chk.checked;
+    if (chk.checked && typeof target.focus === 'function') {
+        target.focus();
+    }
+};
+
+window.onChangeBulkEditPppdmPeringkat = function() {
+    const peringkat = toUpperText(document.getElementById('bulkEditPppdmPeringkat')?.value, 'PENYERTAAN');
+    const inputPencapaian = document.getElementById('bulkEditPppdmPencapaian');
+    const chkPencapaian = document.getElementById('chkBulkPppdmPencapaian');
+    if (!inputPencapaian) return;
+
+    if (ALLOWED_PPPDM_PERINGKAT.includes(peringkat)) {
+        inputPencapaian.placeholder = 'WAJIB (CONTOH: JOHAN / EMAS / NAIB JOHAN)';
+        if (chkPencapaian && !chkPencapaian.checked) {
+            chkPencapaian.checked = true;
+            inputPencapaian.disabled = false;
+        }
+    } else {
+        inputPencapaian.placeholder = 'PILIHAN (KOSONGKAN UNTUK PENYERTAAN)';
+    }
+};
+
+function populateBulkEditProgramDropdown() {
+    const select = document.getElementById('bulkEditPppdmProgramId');
+    if (!select) return;
+    clearElement(select);
+
+    const fragment = document.createDocumentFragment();
+    const defaultOpt = document.createElement('option');
+    defaultOpt.value = '';
+    defaultOpt.textContent = '-- PILIH PERTANDINGAN --';
+    fragment.appendChild(defaultOpt);
+
+    (pppdmProgramsList || []).forEach(prog => {
+        const opt = document.createElement('option');
+        opt.value = String(prog.id);
+        opt.textContent = toUpperText(prog.nama_program);
+        fragment.appendChild(opt);
+    });
+    select.appendChild(fragment);
+}
+
+function populateBulkEditTahunDropdown() {
+    const select = document.getElementById('bulkEditPppdmTahun');
+    if (!select) return;
+    const calYear = new Date().getFullYear();
+    const yearSet = new Set([calYear + 1, calYear, calYear - 1, calYear - 2, ...availableYears]);
+    const sortedYears = [...yearSet].filter(y => !Number.isNaN(y)).sort((a, b) => b - a);
+    clearElement(select);
+
+    const fragment = document.createDocumentFragment();
+    sortedYears.forEach(yr => {
+        const opt = document.createElement('option');
+        opt.value = String(yr);
+        opt.textContent = yr === calYear ? `${yr} (TAHUN SEMASA)` : String(yr);
+        fragment.appendChild(opt);
+    });
+    select.appendChild(fragment);
+    select.value = String(yearCurrent);
+}
+
+window.openModalBulkEditPencapaianPppdm = function() {
+    if (!isPppdmAdminUser()) {
+        Swal.fire('AKSES DITOLAK', 'HANYA PENTADBIR PPPDM BOLEH MELAKUKAN EDIT PUKAL.', 'error');
+        return;
+    }
+
+    const selectedRecords = allPencapaianRecords.filter(r => selectedPppdmPencapaianIds.has(String(r.id)));
+    if (selectedRecords.length === 0) {
+        Swal.fire('TIADA REKOD DIPILIH', 'SILA TANDAKAN SEKURANG-KURANGNYA SATU REKOD DALAM JADUAL.', 'warning');
+        return;
+    }
+
+    populateBulkEditProgramDropdown();
+    populateBulkEditTahunDropdown();
+
+    const fieldPairs = [
+        ['chkBulkPppdmProgram', 'bulkEditPppdmProgramId'],
+        ['chkBulkPppdmPeringkat', 'bulkEditPppdmPeringkat'],
+        ['chkBulkPppdmPencapaian', 'bulkEditPppdmPencapaian'],
+        ['chkBulkPppdmTahun', 'bulkEditPppdmTahun'],
+        ['chkBulkPppdmNamaPeserta', 'bulkEditPppdmNamaPeserta']
+    ];
+
+    fieldPairs.forEach(([chkId, inputId]) => {
+        const chk = document.getElementById(chkId);
+        const inp = document.getElementById(inputId);
+        if (chk) chk.checked = false;
+        if (inp) inp.disabled = true;
+    });
+
+    const peringkatEl = document.getElementById('bulkEditPppdmPeringkat');
+    const pencapaianEl = document.getElementById('bulkEditPppdmPencapaian');
+    const pesertaEl = document.getElementById('bulkEditPppdmNamaPeserta');
+    if (peringkatEl) peringkatEl.value = 'PENYERTAAN';
+    if (pencapaianEl) pencapaianEl.value = '';
+    if (pesertaEl) pesertaEl.value = '';
+    window.onChangeBulkEditPppdmPeringkat();
+
+    const penyertaanCount = selectedRecords.filter(r => r.peringkat === 'PENYERTAAN').length;
+    const awardCount = selectedRecords.length - penyertaanCount;
+
+    const countBadge = document.getElementById('bulkEditSelectedCountBadge');
+    const breakdownText = document.getElementById('bulkEditBreakdownText');
+    if (countBadge) countBadge.textContent = `${selectedRecords.length} REKOD`;
+    if (breakdownText) breakdownText.textContent = `${penyertaanCount} PENYERTAAN • ${awardCount} PENCAPAIAN`;
+
+    const modal = document.getElementById('modalBulkEditPencapaianPppdm');
+    if (modal) modal.classList.remove('hidden');
+};
+
+window.closeModalBulkEditPencapaianPppdm = function() {
+    const modal = document.getElementById('modalBulkEditPencapaianPppdm');
+    if (modal) modal.classList.add('hidden');
+};
+
+window.simpanBulkEditPencapaianPppdm = async function() {
+    if (!isPppdmAdminUser() || bulkEditPencapaianSubmitBusy) return;
+
+    const selectedRecords = allPencapaianRecords.filter(r => selectedPppdmPencapaianIds.has(String(r.id)));
+    if (selectedRecords.length === 0) {
+        Swal.fire('TIADA REKOD DIPILIH', 'SILA PILIH REKOD TERLEBIH DAHULU.', 'warning');
+        return;
+    }
+
+    const chkProgram = Boolean(document.getElementById('chkBulkPppdmProgram')?.checked);
+    const chkPeringkat = Boolean(document.getElementById('chkBulkPppdmPeringkat')?.checked);
+    const chkPencapaian = Boolean(document.getElementById('chkBulkPppdmPencapaian')?.checked);
+    const chkTahun = Boolean(document.getElementById('chkBulkPppdmTahun')?.checked);
+    const chkPeserta = Boolean(document.getElementById('chkBulkPppdmNamaPeserta')?.checked);
+
+    const updatePayload = {};
+    const changedLabels = [];
+
+    if (chkProgram) {
+        const programId = parseInt(document.getElementById('bulkEditPppdmProgramId')?.value || '', 10);
+        if (Number.isNaN(programId)) {
+            Swal.fire('PERTANDINGAN DIPERLUKAN', 'SILA PILIH PERTANDINGAN BAHARU ATAU NYAHTANDA KOTAK SEMAK PERTANDINGAN.', 'warning');
+            return;
+        }
+        updatePayload.program_id = programId;
+        changedLabels.push('PERTANDINGAN');
+    }
+
+    if (chkPeringkat) {
+        const rawPeringkat = toUpperText(document.getElementById('bulkEditPppdmPeringkat')?.value, 'PENYERTAAN');
+        const normalizedPeringkat = ALLOWED_PPPDM_PERINGKAT.includes(rawPeringkat) ? rawPeringkat : 'PENYERTAAN';
+        updatePayload.peringkat = normalizedPeringkat;
+        changedLabels.push(`PERINGKAT (${normalizedPeringkat})`);
+        if (normalizedPeringkat === 'PENYERTAAN' && !chkPencapaian) {
+            updatePayload.pencapaian = '';
+        }
+    }
+
+    if (chkPencapaian) {
+        const pencapaianVal = toUpperText(document.getElementById('bulkEditPppdmPencapaian')?.value);
+        const effectivePeringkat = updatePayload.peringkat || '';
+        if (ALLOWED_PPPDM_PERINGKAT.includes(effectivePeringkat) && !pencapaianVal) {
+            Swal.fire('PENCAPAIAN DIPERLUKAN', 'SILA ISI TAHAP PENCAPAIAN BAGI PERINGKAT NEGERI ATAU KEBANGSAAN.', 'warning');
+            return;
+        }
+        if (!chkPeringkat && pencapaianVal && selectedRecords.some(r => !ALLOWED_PPPDM_PERINGKAT.includes(r.peringkat))) {
+            Swal.fire('PERINGKAT DIPERLUKAN', 'TANDAKAN JUGA PERINGKAT (NEGERI / KEBANGSAAN) APABILA MENGEMAS KINI REKOD PENYERTAAN SAHAJA.', 'warning');
+            return;
+        }
+        updatePayload.pencapaian = pencapaianVal;
+        changedLabels.push(`PENCAPAIAN (${pencapaianVal || 'PENYERTAAN'})`);
+    }
+
+    if (chkTahun) {
+        const tahunVal = parseInt(document.getElementById('bulkEditPppdmTahun')?.value || '', 10);
+        if (Number.isNaN(tahunVal)) {
+            Swal.fire('TAHUN TIDAK SAH', 'SILA PILIH TAHUN REKOD YANG SAH.', 'warning');
+            return;
+        }
+        updatePayload.tahun = tahunVal;
+        changedLabels.push(`TAHUN (${tahunVal})`);
+    }
+
+    if (chkPeserta) {
+        const pesertaVal = toUpperText(document.getElementById('bulkEditPppdmNamaPeserta')?.value);
+        updatePayload.nama_peserta = pesertaVal;
+        changedLabels.push('NAMA PESERTA');
+    }
+
+    if (Object.keys(updatePayload).length === 0) {
+        Swal.fire('TIADA MEDAN DIPILIH', 'SILA TANDAKAN SEKURANG-KURANGNYA SATU MEDAN UNTUK DIKEMAS KINI.', 'warning');
+        return;
+    }
+
+    if (chkProgram || chkTahun) {
+        const selectedIdSet = new Set(selectedRecords.map(r => String(r.id)));
+        const plannedKeys = new Set();
+        for (const rec of selectedRecords) {
+            const targetKod = toUpperText(rec.kod_sekolah);
+            const targetProgId = chkProgram ? updatePayload.program_id : Number(rec.program_id);
+            const targetYear = chkTahun ? updatePayload.tahun : Number(rec.tahun);
+            const compositeKey = `${targetKod}|${targetProgId}|${targetYear}`;
+
+            if (plannedKeys.has(compositeKey)) {
+                Swal.fire('REKOD BERTINDIH', `TERDAPAT LEBIH DARIPADA SATU REKOD DIPILIH UNTUK SEKOLAH ${targetKod} PADA PERTANDINGAN & TAHUN YANG SAMA.`, 'warning');
+                return;
+            }
+            plannedKeys.add(compositeKey);
+
+            const conflictInDb = allPencapaianRecords.find(
+                other =>
+                    !selectedIdSet.has(String(other.id)) &&
+                    toUpperText(other.kod_sekolah) === targetKod &&
+                    Number(other.program_id) === targetProgId &&
+                    Number(other.tahun) === targetYear
+            );
+            if (conflictInDb) {
+                Swal.fire('REKOD BERTINDIH', `SEKOLAH ${targetKod} SUDAH MEMPUNYAI REKOD UNTUK PERTANDINGAN & TAHUN SASARAN.`, 'warning');
+                return;
+            }
+        }
+    }
+
+    const confirmRes = await Swal.fire({
+        title: 'SAHKAN EDIT PUKAL?',
+        text: `KEMAS KINI ${selectedRecords.length} REKOD (${changedLabels.join(', ')})?`,
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: '#4f46e5',
+        confirmButtonText: 'YA, KEMAS KINI PUKAL',
+        cancelButtonText: 'BATAL'
+    });
+
+    if (!confirmRes || !confirmRes.isConfirmed) return;
+
+    const targetIds = selectedRecords.map(r => r.id);
+    const btn = document.getElementById('btnSimpanBulkEditPppdmPencapaian');
+    bulkEditPencapaianSubmitBusy = true;
+    if (btn) btn.disabled = true;
+
+    try {
+        const { data: updatedRows, error } = await db
+            .from('smpid_pppdm_penyertaan')
+            .update(updatePayload)
+            .in('id', targetIds)
+            .select('id');
+
+        if (error) throw error;
+        if (!Array.isArray(updatedRows) || updatedRows.length === 0) {
+            throw new Error('PELAYAN TIDAK MENGESAHKAN KEMAS KINI PUKAL.');
+        }
+
+        selectedPppdmPencapaianIds.clear();
+        if (chkTahun && updatePayload.tahun) {
+            syncActiveYearToRecord(updatePayload.tahun);
+        }
+
+        window.closeModalBulkEditPencapaianPppdm();
+        await fetchData();
+
+        Swal.fire({
+            icon: 'success',
+            title: 'EDIT PUKAL BERJAYA',
+            text: `${updatedRows.length} REKOD TELAH BERJAYA DIKEMAS KINI.`,
+            timer: 1800,
+            showConfirmButton: false
+        });
+    } catch (err) {
+        Swal.fire('RALAT EDIT PUKAL', toUpperText(err && err.message, 'GAGAL MENGEMAS KINI REKOD SECARA PUKAL.'), 'error');
+    } finally {
+        bulkEditPencapaianSubmitBusy = false;
+        if (btn) btn.disabled = false;
     }
 };

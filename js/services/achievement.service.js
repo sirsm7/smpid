@@ -313,5 +313,70 @@ export const AchievementService = {
         await IDBCache.invalidateByPrefix('GLOBAL_achievement_school_');
         await IDBCache.invalidateByPrefix('achievement_all_');
         return { success: true, updatedCount: Array.isArray(data) ? data.length : 0 };
+    },
+
+    async batchUpdateRecords(ids, updates = {}) {
+        const cleanIds = Array.isArray(ids)
+            ? [...new Set(ids.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0))]
+            : [];
+
+        if (cleanIds.length === 0) {
+            throw new Error('Tiada rekod dipilih untuk dikemaskini.');
+        }
+
+        if (!updates || typeof updates !== 'object') {
+            throw new Error('Tiada medan kemaskini dibekalkan.');
+        }
+
+        const cleanUpdates = {};
+        const requiredTextFields = ['pencapaian', 'nama_pertandingan', 'peringkat', 'kategori', 'jenis_rekod', 'penyedia'];
+
+        for (const field of requiredTextFields) {
+            if (Object.prototype.hasOwnProperty.call(updates, field) && updates[field] !== undefined && updates[field] !== null) {
+                const val = String(updates[field]).trim().toUpperCase();
+                if (!val) {
+                    throw new Error(`Medan ${field} tidak boleh kosong.`);
+                }
+                cleanUpdates[field] = val;
+            }
+        }
+
+        if (Object.prototype.hasOwnProperty.call(updates, 'jawatan') && updates.jawatan !== undefined) {
+            const jawatanVal = updates.jawatan === null ? '' : String(updates.jawatan).trim().toUpperCase();
+            cleanUpdates.jawatan = jawatanVal || null;
+        }
+
+        if (Object.prototype.hasOwnProperty.call(updates, 'tahun') && updates.tahun !== undefined && updates.tahun !== null && updates.tahun !== '') {
+            const parsedYear = parseInt(updates.tahun, 10);
+            if (!Number.isInteger(parsedYear) || parsedYear < 2000 || parsedYear > 2100) {
+                throw new Error('Nilai tahun tidak sah.');
+            }
+            cleanUpdates.tahun = parsedYear;
+        }
+
+        if (Object.keys(cleanUpdates).length === 0) {
+            throw new Error('Sila pilih sekurang-kurangnya satu medan untuk dikemaskini.');
+        }
+
+        const db = getDatabaseClient();
+        const { data, error } = await db
+            .from('smpid_pencapaian')
+            .update(cleanUpdates)
+            .in('id', cleanIds)
+            .select('id, kod_sekolah');
+
+        if (error) throw error;
+
+        await IDBCache.invalidateByPrefix('GLOBAL_achievement_school_');
+        await IDBCache.invalidateByPrefix('achievement_all_');
+        if (Object.prototype.hasOwnProperty.call(cleanUpdates, 'tahun')) {
+            await IDBCache.invalidateByPrefix('GLOBAL_achievement_years');
+        }
+
+        return {
+            success: true,
+            updatedCount: Array.isArray(data) ? data.length : 0,
+            updatedRecords: Array.isArray(data) ? data : []
+        };
     }
 };
