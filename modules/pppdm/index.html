@@ -17,7 +17,7 @@
     <script type="module" src="/js/core/db.js?v=2026.5"></script>
     <script type="module" src="/js/core/auth.guard.js?v=2026.1"></script>
 
-    <link rel="stylesheet" href="/modules/pppdm/style.css?v=2026.5">
+    <link rel="stylesheet" href="/modules/pppdm/style.css?v=2026.6">
     <link rel="icon" type="image/png" href="/icoppdag.png">
     <meta name="theme-color" content="#4f46e5">
 </head>
@@ -208,17 +208,17 @@
                         </div>
                     </div>
                     
-                    <div class="overflow-x-auto max-h-[500px]">
-                        <table class="w-full text-sm text-left relative whitespace-normal">
+                    <div class="overflow-x-auto max-h-[500px] custom-scrollbar">
+                        <table class="w-full text-sm text-left relative">
                             <thead class="text-xs text-slate-500 uppercase bg-slate-50 border-b border-slate-200 sticky top-0 z-10 shadow-sm">
                                 <tr>
-                                    <th class="px-6 py-3 font-bold bg-slate-50">Kod</th>
-                                    <th class="px-6 py-3 font-bold bg-slate-50">Nama Sekolah</th>
-                                    <th class="px-6 py-3 text-center bg-green-50 text-green-700 border-b-2 border-green-400 font-extrabold" id="header-year-curr">Terkini</th>
-                                    <th class="px-6 py-3 text-center bg-slate-100 text-slate-600 font-bold" id="header-year-prev">Terdahulu</th>
-                                    <th class="px-6 py-3 text-center bg-amber-50 text-amber-700 border-b-2 border-amber-400 font-extrabold" id="header-highest-achievement">Pencapaian Tertinggi</th>
-                                    <th class="px-6 py-3 text-center font-bold bg-slate-50">Status</th>
-                                    <th class="px-6 py-3 text-center font-bold bg-slate-50">Tindakan</th>
+                                    <th class="px-6 py-3 font-bold bg-slate-50 cell-code cell-nowrap">Kod</th>
+                                    <th class="px-6 py-3 font-bold bg-slate-50 th-wrap cell-multiword">Nama Sekolah</th>
+                                    <th class="px-6 py-3 text-center bg-green-50 text-green-700 border-b-2 border-green-400 font-extrabold cell-nowrap" id="header-year-curr">Terkini</th>
+                                    <th class="px-6 py-3 text-center bg-slate-100 text-slate-600 font-bold cell-nowrap" id="header-year-prev">Terdahulu</th>
+                                    <th class="px-6 py-3 text-center bg-amber-50 text-amber-700 border-b-2 border-amber-400 font-extrabold th-wrap min-w-[11rem]" id="header-highest-achievement">Pencapaian Tertinggi</th>
+                                    <th class="px-6 py-3 text-center font-bold bg-slate-50 cell-nowrap">Status</th>
+                                    <th class="px-6 py-3 text-center font-bold bg-slate-50 cell-nowrap">Tindakan</th>
                                 </tr>
                             </thead>
                             <tbody id="comparisonTableBody" class="divide-y divide-slate-100 bg-white">
@@ -248,8 +248,8 @@
                 <div id="schoolDetailCard" class="hidden glass-card overflow-hidden border-t-4 border-indigo-500 fade-in">
                     <div class="p-6 bg-slate-50 border-b border-slate-100 flex justify-between items-start">
                         <div>
-                            <span id="detailKod" class="bg-slate-800 text-white text-[10px] px-2 py-1 rounded font-bold uppercase tracking-wider">KOD</span>
-                            <h2 id="detailNama" class="text-xl font-bold text-slate-900 mt-2 leading-tight uppercase school-name-wrap whitespace-normal break-words">Nama Sekolah</h2>
+                            <span id="detailKod" class="bg-slate-800 text-white text-[10px] px-2 py-1 rounded font-bold uppercase tracking-wider badge-nowrap">KOD</span>
+                            <h2 id="detailNama" class="text-xl font-bold text-slate-900 mt-2 leading-tight uppercase cell-multiword school-name-wrap max-w-full">Nama Sekolah</h2>
                             <p class="text-sm text-slate-500 mt-1 font-medium uppercase"><i class="fas fa-map-marker-alt me-1 text-red-500"></i> <span id="txtParlimen">Lokasi</span></p>
                         </div>
                         <button type="button" onclick="closeDetail()" class="min-w-[44px] min-h-[44px] text-slate-300 hover:text-red-500 transition p-2">
@@ -303,32 +303,25 @@
                     </div>
                     
                     <div class="overflow-x-auto max-h-[600px] custom-scrollbar">
-                        <table class="w-full text-sm text-left relative whitespace-normal">
+                        <table class="w-full text-sm text-left relative">
                             <thead class="text-xs text-slate-500 uppercase bg-slate-50 border-b border-slate-200 sticky top-0 z-10 shadow-sm">
                                 <tr>
-                                    <th rowspan="2" class="px-6 py-3 font-bold bg-slate-50 border-b border-slate-200 align-middle w-12 text-center">Bil</th>
-                                    <th rowspan="2" class="px-6 py-3 font-bold bg-slate-50 border-b border-slate-200 align-middle w-1/3">Nama Program</th>
-                                    
-                                    <!-- Tahun Terdahulu (Group Header) -->
-                                    <th colspan="3" class="px-6 py-2 text-center bg-slate-100 text-slate-600 font-bold border-b border-white" id="header-prog-prev">
+                                    <th rowspan="2" class="px-3 py-3 font-bold bg-slate-50 border-b border-slate-200 align-middle cell-bil cell-nowrap text-center">Bil</th>
+                                    <th rowspan="2" class="px-6 py-3 font-bold bg-slate-50 border-b border-slate-200 align-middle th-wrap cell-multiword">Nama Program</th>
+                                    <th colspan="3" class="px-6 py-2 text-center bg-slate-100 text-slate-600 font-bold border-b border-white cell-nowrap" id="header-prog-prev">
                                         Terdahulu
                                     </th>
-                                    
-                                    <!-- Tahun Terkini (Group Header) -->
-                                    <th colspan="3" class="px-6 py-2 text-center bg-green-50 text-green-700 font-extrabold border-b border-white" id="header-prog-curr">
+                                    <th colspan="3" class="px-6 py-2 text-center bg-green-50 text-green-700 font-extrabold border-b border-white cell-nowrap" id="header-prog-curr">
                                         Terkini
                                     </th>
                                 </tr>
                                 <tr>
-                                    <!-- Sub-headers Terdahulu -->
-                                    <th class="px-3 py-2 text-center bg-slate-100 border-b border-slate-200 border-r border-white font-semibold">SR</th>
-                                    <th class="px-3 py-2 text-center bg-slate-100 border-b border-slate-200 border-r border-white font-semibold">SM</th>
-                                    <th class="px-3 py-2 text-center bg-slate-100 border-b border-slate-200 font-bold">JUM</th>
-                                    
-                                    <!-- Sub-headers Terkini -->
-                                    <th class="px-3 py-2 text-center bg-green-50 border-b border-green-200 border-r border-white font-semibold text-green-600">SR</th>
-                                    <th class="px-3 py-2 text-center bg-green-50 border-b border-green-200 border-r border-white font-semibold text-green-600">SM</th>
-                                    <th class="px-3 py-2 text-center bg-green-50 border-b border-green-200 font-bold text-green-700">JUM</th>
+                                    <th class="px-3 py-2 text-center bg-slate-100 border-b border-slate-200 border-r border-white font-semibold cell-nowrap">SR</th>
+                                    <th class="px-3 py-2 text-center bg-slate-100 border-b border-slate-200 border-r border-white font-semibold cell-nowrap">SM</th>
+                                    <th class="px-3 py-2 text-center bg-slate-100 border-b border-slate-200 font-bold cell-nowrap">JUM</th>
+                                    <th class="px-3 py-2 text-center bg-green-50 border-b border-green-200 border-r border-white font-semibold text-green-600 cell-nowrap">SR</th>
+                                    <th class="px-3 py-2 text-center bg-green-50 border-b border-green-200 border-r border-white font-semibold text-green-600 cell-nowrap">SM</th>
+                                    <th class="px-3 py-2 text-center bg-green-50 border-b border-green-200 font-bold text-green-700 cell-nowrap">JUM</th>
                                 </tr>
                             </thead>
                             <tbody id="programTableBody" class="divide-y divide-slate-100 bg-white">
@@ -408,16 +401,16 @@
                     </div>
 
                     <div class="overflow-x-auto max-h-[600px] custom-scrollbar">
-                        <table class="w-full text-sm text-left relative whitespace-normal">
+                        <table class="w-full text-sm text-left relative">
                             <thead class="text-xs text-slate-500 uppercase bg-slate-50 border-b border-slate-200 sticky top-0 z-10 shadow-sm">
                                 <tr>
-                                    <th class="px-4 py-3 font-bold bg-slate-50 text-center w-12">Bil</th>
-                                    <th class="px-4 py-3 font-bold bg-slate-50 min-w-[200px]">Kod &amp; Nama Sekolah</th>
-                                    <th class="px-4 py-3 font-bold bg-slate-50 min-w-[220px]">Pertandingan / Program PPPDM</th>
-                                    <th class="px-4 py-3 font-bold bg-slate-50 text-center">Peringkat</th>
-                                    <th class="px-4 py-3 font-bold bg-slate-50 text-center">Pencapaian</th>
-                                    <th class="px-4 py-3 font-bold bg-slate-50 min-w-[160px]">Peserta / Pasukan</th>
-                                    <th class="px-4 py-3 font-bold bg-slate-50 text-center w-28">Tindakan</th>
+                                    <th class="px-3 py-3 font-bold bg-slate-50 text-center cell-bil cell-nowrap">Bil</th>
+                                    <th class="px-4 py-3 font-bold bg-slate-50 th-wrap cell-multiword">Kod &amp; Nama Sekolah</th>
+                                    <th class="px-4 py-3 font-bold bg-slate-50 th-wrap cell-multiword">Pertandingan / Program PPPDM</th>
+                                    <th class="px-4 py-3 font-bold bg-slate-50 text-center cell-nowrap">Peringkat</th>
+                                    <th class="px-4 py-3 font-bold bg-slate-50 text-center cell-nowrap">Pencapaian</th>
+                                    <th class="px-4 py-3 font-bold bg-slate-50 th-wrap cell-multiword">Peserta / Pasukan</th>
+                                    <th class="px-4 py-3 font-bold bg-slate-50 text-center cell-nowrap">Tindakan</th>
                                 </tr>
                             </thead>
                             <tbody id="tbodyAllPencapaianPppdm" class="divide-y divide-slate-100 bg-white uppercase">
@@ -465,10 +458,10 @@
                                     <thead class="bg-slate-100 text-[10px] font-black text-slate-500 uppercase sticky top-0">
                                         <tr>
                                             
-                                            <th class="px-4 py-2.5">Nama Pertandingan</th>
+                                            <th class="px-4 py-2.5 th-wrap cell-multiword">Nama Pertandingan</th>
                                             
-                                            <th class="px-4 py-2.5 text-center">Status</th>
-                                            <th class="px-4 py-2.5 text-center w-24">Tindakan</th>
+                                            <th class="px-4 py-2.5 text-center cell-nowrap">Status</th>
+                                            <th class="px-4 py-2.5 text-center cell-nowrap">Tindakan</th>
                                         </tr>
                                     </thead>
                                     <tbody id="tbodySenaraiProgramAdmin" class="divide-y divide-slate-100 bg-white uppercase"></tbody>
@@ -571,11 +564,11 @@
                                     <table class="w-full text-xs text-left">
                                         <thead class="bg-slate-100 text-[10px] font-black text-slate-500 uppercase sticky top-0">
                                             <tr>
-                                                <th class="px-3 py-2">Kod Sekolah</th>
-                                                <th class="px-3 py-2">Nama Sekolah</th>
-                                                <th class="px-3 py-2">Program</th>
-                                                <th class="px-3 py-2 text-center">Tahun</th>
-                                                <th class="px-3 py-2 text-center">Status</th>
+                                                <th class="px-3 py-2 cell-code cell-nowrap">Kod Sekolah</th>
+                                                <th class="px-3 py-2 th-wrap cell-multiword">Nama Sekolah</th>
+                                                <th class="px-3 py-2 th-wrap cell-multiword">Program</th>
+                                                <th class="px-3 py-2 text-center cell-nowrap">Tahun</th>
+                                                <th class="px-3 py-2 text-center cell-nowrap">Status</th>
                                             </tr>
                                         </thead>
                                         <tbody id="tbodyPppdmCsvPreview" class="divide-y divide-slate-100 bg-white uppercase"></tbody>
@@ -678,10 +671,10 @@
                                 <table class="w-full text-xs text-left">
                                     <thead class="bg-slate-100 text-[10px] font-black text-slate-500 uppercase sticky top-0">
                                         <tr>
-                                            <th class="px-4 py-2.5">Sekolah</th>
-                                            <th class="px-4 py-2.5 text-center">Peringkat</th>
-                                            <th class="px-4 py-2.5 text-center">Pencapaian</th>
-                                            <th class="px-4 py-2.5 text-center">Tindakan</th>
+                                            <th class="px-4 py-2.5 th-wrap cell-multiword">Sekolah</th>
+                                            <th class="px-4 py-2.5 text-center cell-nowrap">Peringkat</th>
+                                            <th class="px-4 py-2.5 text-center cell-nowrap">Pencapaian</th>
+                                            <th class="px-4 py-2.5 text-center cell-nowrap">Tindakan</th>
                                         </tr>
                                     </thead>
                                     <tbody id="tbodySenaraiPencapaianPppdm" class="divide-y divide-slate-100 bg-white uppercase"></tbody>
@@ -776,7 +769,7 @@
 
                             <div>
                                 <span class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1">Nama Pertandingan Asal</span>
-                                <div id="displayEditPppdmProgramOldName" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-100 text-slate-600 text-xs font-bold uppercase school-name-wrap whitespace-normal break-words">-</div>
+                                <div id="displayEditPppdmProgramOldName" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-100 text-slate-600 text-xs font-bold uppercase cell-multiword school-name-wrap max-w-full">-</div>
                             </div>
 
                             <div>
@@ -804,7 +797,7 @@
         </main>
     </div>
 
-    <script type="module" src="/modules/pppdm/script.js?v=2026.14"></script>
+    <script type="module" src="/modules/pppdm/script.js?v=2026.15"></script>
 
     <script>
         const referrer = document.referrer || '';

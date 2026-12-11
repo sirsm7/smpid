@@ -750,13 +750,13 @@ function renderTable(dataList) {
         tr.className = `${rowClass} border-b border-slate-50 hover:bg-indigo-50/50 transition group`;
 
         const tdKod = document.createElement('td');
-        tdKod.className = 'px-6 py-3 font-mono text-xs font-bold text-slate-500 group-hover:text-indigo-600';
+        tdKod.className = 'px-6 py-3 font-mono text-xs font-bold text-slate-500 group-hover:text-indigo-600 cell-code cell-nowrap';
         tdKod.textContent = toUpperText(s.kod);
 
         const tdNama = document.createElement('td');
-        tdNama.className = 'px-6 py-3 font-bold text-slate-700 text-xs md:text-sm school-name-wrap whitespace-normal break-words min-w-[200px]';
+        tdNama.className = 'px-6 py-3 font-bold text-slate-700 text-xs md:text-sm cell-multiword school-name-wrap';
         const namaSpan = document.createElement('div');
-        namaSpan.className = 'school-name-wrap whitespace-normal break-words leading-snug';
+        namaSpan.className = 'cell-multiword school-name-wrap leading-snug';
         namaSpan.textContent = toUpperText(s.nama, '-');
         tdNama.appendChild(namaSpan);
 
@@ -766,22 +766,22 @@ function renderTable(dataList) {
         parlimenSpan.className = 'text-[9px] text-slate-400 uppercase tracking-wide font-semibold';
         parlimenSpan.textContent = toUpperText(s.parlimen);
         const typeSpan = document.createElement('span');
-        typeSpan.className = 'text-[9px] px-1.5 py-0.5 rounded border border-slate-200 bg-slate-50 text-slate-500 font-bold';
+        typeSpan.className = 'text-[9px] px-1.5 py-0.5 rounded border border-slate-200 bg-slate-50 text-slate-500 font-bold badge-nowrap';
         typeSpan.textContent = toUpperText(s.type);
         metaDiv.appendChild(parlimenSpan);
         metaDiv.appendChild(typeSpan);
         tdNama.appendChild(metaDiv);
 
         const tdCurr = document.createElement('td');
-        tdCurr.className = 'px-6 py-3 text-center font-black text-green-600 border-x border-slate-100 text-sm';
+        tdCurr.className = 'px-6 py-3 text-center font-black text-green-600 border-x border-slate-100 text-sm cell-nowrap';
         tdCurr.textContent = String(sCurr);
 
         const tdPrev = document.createElement('td');
-        tdPrev.className = 'px-6 py-3 text-center font-bold text-slate-400 text-sm';
+        tdPrev.className = 'px-6 py-3 text-center font-bold text-slate-400 text-sm cell-nowrap';
         tdPrev.textContent = String(sPrev);
 
         const tdHighest = document.createElement('td');
-        tdHighest.className = 'px-6 py-3 text-center bg-amber-50/20 border-r border-slate-100';
+        tdHighest.className = 'px-6 py-3 text-center bg-amber-50/20 border-r border-slate-100 cell-multiword';
         const yearAchievements = (s.achievementsByYear && s.achievementsByYear[yearCurrent]) || [];
         const topAchievement = yearAchievements.length > 0 ? yearAchievements[0] : null;
 
@@ -794,12 +794,12 @@ function renderTable(dataList) {
 
             const levelSpan = document.createElement('span');
             levelSpan.className = topAchievement.peringkat === 'KEBANGSAAN'
-                ? 'px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 border border-purple-200 text-[9px] font-black'
-                : 'px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 border border-blue-200 text-[9px] font-black';
+                ? 'px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 border border-purple-200 text-[9px] font-black badge-nowrap'
+                : 'px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 border border-blue-200 text-[9px] font-black badge-nowrap';
             levelSpan.textContent = topAchievement.peringkat;
 
             const awardSpan = document.createElement('span');
-            awardSpan.className = 'px-2 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-black';
+            awardSpan.className = 'px-2 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-black badge-nowrap';
             awardSpan.textContent = topAchievement.pencapaian;
 
             badgeRow.appendChild(levelSpan);
@@ -823,35 +823,35 @@ function renderTable(dataList) {
         }
 
         const tdTrend = document.createElement('td');
-        tdTrend.className = 'px-6 py-3 text-center';
+        tdTrend.className = 'px-6 py-3 text-center cell-nowrap';
         const badge = document.createElement('span');
         
         if (sCurr === 0 && sPrev === 0) {
-            badge.className = 'inline-flex items-center gap-1 bg-red-50 text-red-600 text-[10px] px-2 py-1 rounded font-bold border border-red-100';
+            badge.className = 'inline-flex items-center gap-1 bg-red-50 text-red-600 text-[10px] px-2 py-1 rounded font-bold border border-red-100 badge-nowrap';
             badge.textContent = 'SIFAR';
         } else if (sCurr === 0 && sPrev > 0) {
-            badge.className = 'inline-flex items-center gap-1 bg-red-50 text-red-600 text-[10px] px-2 py-1 rounded font-bold border border-red-100';
+            badge.className = 'inline-flex items-center gap-1 bg-red-50 text-red-600 text-[10px] px-2 py-1 rounded font-bold border border-red-100 badge-nowrap';
             badge.textContent = `SIFAR ${yearCurrent}`;
         } else if (sCurr > sPrev) {
-            badge.className = 'inline-flex items-center gap-1 bg-green-50 text-green-700 text-[10px] px-2 py-1 rounded font-bold border border-green-200';
+            badge.className = 'inline-flex items-center gap-1 bg-green-50 text-green-700 text-[10px] px-2 py-1 rounded font-bold border border-green-200 badge-nowrap';
             const upIcon = document.createElement('i');
             upIcon.className = 'fas fa-arrow-up';
             badge.appendChild(upIcon);
             badge.appendChild(document.createTextNode(' NAIK'));
         } else if (sCurr < sPrev) {
-            badge.className = 'inline-flex items-center gap-1 bg-orange-50 text-orange-600 text-[10px] px-2 py-1 rounded font-bold border border-orange-200';
+            badge.className = 'inline-flex items-center gap-1 bg-orange-50 text-orange-600 text-[10px] px-2 py-1 rounded font-bold border border-orange-200 badge-nowrap';
             const downIcon = document.createElement('i');
             downIcon.className = 'fas fa-arrow-down';
             badge.appendChild(downIcon);
             badge.appendChild(document.createTextNode(' TURUN'));
         } else {
-            badge.className = 'inline-flex items-center gap-1 bg-slate-50 text-slate-500 text-[10px] px-2 py-1 rounded font-bold border border-slate-200';
+            badge.className = 'inline-flex items-center gap-1 bg-slate-50 text-slate-500 text-[10px] px-2 py-1 rounded font-bold border border-slate-200 badge-nowrap';
             badge.textContent = 'KEKAL';
         }
         tdTrend.appendChild(badge);
 
         const tdAction = document.createElement('td');
-        tdAction.className = 'px-6 py-3 text-center';
+        tdAction.className = 'px-6 py-3 text-center cell-nowrap';
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-slate-400 hover:text-indigo-600 hover:bg-white p-2 rounded-full transition shadow-sm border border-transparent hover:border-slate-200';
@@ -916,16 +916,16 @@ function renderProgramTable() {
         tr.className = `${rowClass} border-b border-slate-100 transition duration-200`;
 
         const tdBil = document.createElement('td');
-        tdBil.className = 'px-6 py-3 text-center text-xs font-bold text-slate-400';
+        tdBil.className = 'px-6 py-3 text-center text-xs font-bold text-slate-400 cell-bil cell-nowrap';
         tdBil.textContent = String(index + 1);
         tr.appendChild(tdBil);
 
         const tdProg = document.createElement('td');
-        tdProg.className = 'px-6 py-3 font-bold text-slate-700 text-xs md:text-sm leading-snug school-name-wrap whitespace-normal break-words';
+        tdProg.className = 'px-6 py-3 font-bold text-slate-700 text-xs md:text-sm leading-snug cell-multiword school-name-wrap';
         const progFlex = document.createElement('div');
         progFlex.className = 'flex items-center justify-between gap-2';
         const progLabel = document.createElement('span');
-        progLabel.className = 'school-name-wrap whitespace-normal break-words flex-1 min-w-0';
+        progLabel.className = 'cell-multiword school-name-wrap flex-1 min-w-0';
         progLabel.textContent = progUpper;
         progFlex.appendChild(progLabel);
 
@@ -947,12 +947,12 @@ function renderProgramTable() {
         tr.appendChild(tdProg);
 
         const numCells = [
-            { text: String(sPrev.SR), cls: 'px-3 py-3 text-center text-xs font-medium text-slate-500 bg-slate-50/50' },
-            { text: String(sPrev.SM), cls: 'px-3 py-3 text-center text-xs font-medium text-slate-500 bg-slate-50/50' },
-            { text: String(sPrev.Total), cls: 'px-3 py-3 text-center text-xs font-black text-slate-600 bg-slate-100/60' },
-            { text: String(sCurr.SR), cls: 'px-3 py-3 text-center text-xs font-bold text-green-600 bg-green-50/20' },
-            { text: String(sCurr.SM), cls: 'px-3 py-3 text-center text-xs font-bold text-green-600 bg-green-50/20' },
-            { text: String(sCurr.Total), cls: 'px-3 py-3 text-center text-sm font-black text-green-700 bg-green-50/60' }
+            { text: String(sPrev.SR), cls: 'px-3 py-3 text-center text-xs font-medium text-slate-500 bg-slate-50/50 cell-nowrap' },
+            { text: String(sPrev.SM), cls: 'px-3 py-3 text-center text-xs font-medium text-slate-500 bg-slate-50/50 cell-nowrap' },
+            { text: String(sPrev.Total), cls: 'px-3 py-3 text-center text-xs font-black text-slate-600 bg-slate-100/60 cell-nowrap' },
+            { text: String(sCurr.SR), cls: 'px-3 py-3 text-center text-xs font-bold text-green-600 bg-green-50/20 cell-nowrap' },
+            { text: String(sCurr.SM), cls: 'px-3 py-3 text-center text-xs font-bold text-green-600 bg-green-50/20 cell-nowrap' },
+            { text: String(sCurr.Total), cls: 'px-3 py-3 text-center text-sm font-black text-green-700 bg-green-50/60 cell-nowrap' }
         ];
 
         numCells.forEach(c => {
@@ -1274,17 +1274,17 @@ function renderAdminProgramTable() {
         tr.className = 'hover:bg-slate-50 transition';
 
         const tdNama = document.createElement('td');
-        tdNama.className = 'px-4 py-2.5 font-semibold text-slate-700 school-name-wrap whitespace-normal break-words';
+        tdNama.className = 'px-4 py-2.5 font-semibold text-slate-700 cell-multiword school-name-wrap';
         tdNama.textContent = toUpperText(prog.nama_program);
 
         const tdStatus = document.createElement('td');
-        tdStatus.className = 'px-4 py-2.5 text-center';
+        tdStatus.className = 'px-4 py-2.5 text-center cell-nowrap';
         const btnStatus = document.createElement('button');
         btnStatus.type = 'button';
         const isActive = prog.status_aktif !== false;
         btnStatus.className = isActive
-            ? 'min-h-[32px] px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10px] font-black uppercase hover:bg-emerald-200 transition'
-            : 'min-h-[32px] px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 border border-slate-200 text-[10px] font-black uppercase hover:bg-slate-200 transition';
+            ? 'min-h-[32px] px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10px] font-black uppercase hover:bg-emerald-200 transition badge-nowrap'
+            : 'min-h-[32px] px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 border border-slate-200 text-[10px] font-black uppercase hover:bg-slate-200 transition badge-nowrap';
         btnStatus.textContent = isActive ? 'AKTIF' : 'TIDAK AKTIF';
         btnStatus.title = 'KLIK UNTUK TUKAR STATUS AKTIF';
         btnStatus.addEventListener('click', () => {
@@ -1293,7 +1293,7 @@ function renderAdminProgramTable() {
         tdStatus.appendChild(btnStatus);
 
         const tdAksi = document.createElement('td');
-        tdAksi.className = 'px-4 py-2.5 text-center';
+        tdAksi.className = 'px-4 py-2.5 text-center cell-nowrap';
         const btnEdit = document.createElement('button');
         btnEdit.type = 'button';
         btnEdit.className = 'btn-edit-program';
@@ -1983,27 +1983,27 @@ function renderCsvPreviewTable(rows) {
         tr.className = r.isValid ? 'bg-white' : 'bg-red-50/70';
 
         const tdKod = document.createElement('td');
-        tdKod.className = 'px-3 py-2 font-mono font-bold text-slate-700';
+        tdKod.className = 'px-3 py-2 font-mono font-bold text-slate-700 cell-code cell-nowrap';
         tdKod.textContent = toUpperText(r.kod_sekolah);
 
         const tdNama = document.createElement('td');
-        tdNama.className = 'px-3 py-2 font-semibold text-slate-700 school-name-wrap whitespace-normal break-words';
+        tdNama.className = 'px-3 py-2 font-semibold text-slate-700 cell-multiword school-name-wrap';
         tdNama.textContent = toUpperText(r.nama_sekolah);
 
         const tdProg = document.createElement('td');
-        tdProg.className = 'px-3 py-2 text-slate-600';
+        tdProg.className = 'px-3 py-2 text-slate-600 cell-multiword';
         tdProg.textContent = toUpperText(r.nama_program);
 
         const tdTahun = document.createElement('td');
-        tdTahun.className = 'px-3 py-2 text-center font-bold';
+        tdTahun.className = 'px-3 py-2 text-center font-bold cell-nowrap';
         tdTahun.textContent = String(r.tahun);
 
         const tdStatus = document.createElement('td');
-        tdStatus.className = 'px-3 py-2 text-center';
+        tdStatus.className = 'px-3 py-2 text-center cell-nowrap';
         const badge = document.createElement('span');
         badge.className = r.isValid
-            ? 'px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-black'
-            : 'px-2 py-0.5 rounded bg-red-100 text-red-700 text-[10px] font-black';
+            ? 'px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-black badge-nowrap'
+            : 'px-2 py-0.5 rounded bg-red-100 text-red-700 text-[10px] font-black badge-nowrap';
         badge.textContent = toUpperText(r.statusMsg);
         tdStatus.appendChild(badge);
 
@@ -2290,9 +2290,9 @@ function renderSenaraiPencapaianModalTable(namaProgram, tahunVal) {
         tr.className = 'hover:bg-amber-50/40 transition';
 
         const tdSekolah = document.createElement('td');
-        tdSekolah.className = 'px-4 py-2.5 school-name-wrap whitespace-normal break-words';
+        tdSekolah.className = 'px-4 py-2.5 cell-multiword school-name-wrap';
         const namaDiv = document.createElement('div');
-        namaDiv.className = 'font-bold text-slate-800 leading-snug school-name-wrap whitespace-normal break-words';
+        namaDiv.className = 'font-bold text-slate-800 leading-snug cell-multiword school-name-wrap';
         namaDiv.textContent = `${namaSekolah} (${kod})`;
         tdSekolah.appendChild(namaDiv);
 
@@ -2304,23 +2304,23 @@ function renderSenaraiPencapaianModalTable(namaProgram, tahunVal) {
         }
 
         const tdPeringkat = document.createElement('td');
-        tdPeringkat.className = 'px-4 py-2.5 text-center';
+        tdPeringkat.className = 'px-4 py-2.5 text-center cell-nowrap';
         const lvlBadge = document.createElement('span');
         lvlBadge.className = peringkatUpper === 'KEBANGSAAN'
-            ? 'px-2 py-0.5 rounded bg-purple-100 text-purple-700 border border-purple-200 text-[10px] font-black'
-            : 'px-2 py-0.5 rounded bg-blue-100 text-blue-700 border border-blue-200 text-[10px] font-black';
+            ? 'px-2 py-0.5 rounded bg-purple-100 text-purple-700 border border-purple-200 text-[10px] font-black badge-nowrap'
+            : 'px-2 py-0.5 rounded bg-blue-100 text-blue-700 border border-blue-200 text-[10px] font-black badge-nowrap';
         lvlBadge.textContent = peringkatUpper;
         tdPeringkat.appendChild(lvlBadge);
 
         const tdPencapaian = document.createElement('td');
-        tdPencapaian.className = 'px-4 py-2.5 text-center';
+        tdPencapaian.className = 'px-4 py-2.5 text-center cell-nowrap';
         const awardBadge = document.createElement('span');
-        awardBadge.className = 'px-2.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-black';
+        awardBadge.className = 'px-2.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-black badge-nowrap';
         awardBadge.textContent = pencapaianUpper;
         tdPencapaian.appendChild(awardBadge);
 
         const tdAksi = document.createElement('td');
-        tdAksi.className = 'px-4 py-2.5 text-center';
+        tdAksi.className = 'px-4 py-2.5 text-center cell-nowrap';
         const btnPadam = document.createElement('button');
         btnPadam.type = 'button';
         btnPadam.className = 'min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-lg bg-red-50 hover:bg-red-500 text-red-600 hover:text-white border border-red-200 transition';
@@ -2625,55 +2625,55 @@ window.renderAllPencapaianTable = function() {
             : 'hover:bg-indigo-50/40 transition border-b border-slate-100';
 
         const tdBil = document.createElement('td');
-        tdBil.className = 'px-4 py-3 text-center text-xs font-bold text-slate-400';
+        tdBil.className = 'px-4 py-3 text-center text-xs font-bold text-slate-400 cell-bil cell-nowrap';
         tdBil.textContent = String(index + 1);
 
         const tdSekolah = document.createElement('td');
-        tdSekolah.className = 'px-4 py-3 school-name-wrap whitespace-normal break-words';
+        tdSekolah.className = 'px-4 py-3 cell-multiword school-name-wrap';
         const kodDiv = document.createElement('div');
-        kodDiv.className = 'font-mono text-[11px] font-black text-indigo-600';
+        kodDiv.className = 'font-mono text-[11px] font-black text-indigo-600 cell-code cell-nowrap';
         kodDiv.textContent = kodUpper;
         const sekDiv = document.createElement('div');
-        sekDiv.className = 'text-xs font-bold text-slate-800 leading-snug school-name-wrap whitespace-normal break-words';
+        sekDiv.className = 'text-xs font-bold text-slate-800 leading-snug cell-multiword school-name-wrap';
         sekDiv.textContent = namaSekolah;
         tdSekolah.appendChild(kodDiv);
         tdSekolah.appendChild(sekDiv);
 
         const tdProgram = document.createElement('td');
-        tdProgram.className = 'px-4 py-3';
+        tdProgram.className = 'px-4 py-3 cell-multiword';
         const progDiv = document.createElement('div');
-        progDiv.className = 'text-xs font-bold text-slate-800 leading-snug';
+        progDiv.className = 'text-xs font-bold text-slate-800 leading-snug cell-multiword';
         progDiv.textContent = toUpperText(item.nama_program, '-');
         tdProgram.appendChild(progDiv);
 
         const tdPeringkat = document.createElement('td');
-        tdPeringkat.className = 'px-4 py-3 text-center';
+        tdPeringkat.className = 'px-4 py-3 text-center cell-nowrap';
         const lvlBadge = document.createElement('span');
         if (peringkatUpper === 'KEBANGSAAN') {
-            lvlBadge.className = 'inline-block px-2 py-0.5 rounded bg-purple-100 text-purple-700 border border-purple-200 text-[10px] font-black';
+            lvlBadge.className = 'inline-block px-2 py-0.5 rounded bg-purple-100 text-purple-700 border border-purple-200 text-[10px] font-black badge-nowrap';
         } else if (peringkatUpper === 'NEGERI') {
-            lvlBadge.className = 'inline-block px-2 py-0.5 rounded bg-blue-100 text-blue-700 border border-blue-200 text-[10px] font-black';
+            lvlBadge.className = 'inline-block px-2 py-0.5 rounded bg-blue-100 text-blue-700 border border-blue-200 text-[10px] font-black badge-nowrap';
         } else {
-            lvlBadge.className = 'inline-block px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-black';
+            lvlBadge.className = 'inline-block px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-black badge-nowrap';
         }
         lvlBadge.textContent = peringkatUpper;
         tdPeringkat.appendChild(lvlBadge);
 
         const tdPencapaian = document.createElement('td');
-        tdPencapaian.className = 'px-4 py-3 text-center';
+        tdPencapaian.className = 'px-4 py-3 text-center cell-nowrap';
         const awardBadge = document.createElement('span');
         awardBadge.className = hasAward
-            ? 'inline-block px-2.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-black'
-            : 'inline-block px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold';
+            ? 'inline-block px-2.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-black badge-nowrap'
+            : 'inline-block px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold badge-nowrap';
         awardBadge.textContent = pencapaianDisplay;
         tdPencapaian.appendChild(awardBadge);
 
         const tdPeserta = document.createElement('td');
-        tdPeserta.className = 'px-4 py-3 text-xs font-semibold text-slate-700 leading-snug';
+        tdPeserta.className = 'px-4 py-3 text-xs font-semibold text-slate-700 leading-snug cell-multiword';
         tdPeserta.textContent = pesertaDisplay;
 
         const tdAksi = document.createElement('td');
-        tdAksi.className = 'px-4 py-3 text-center';
+        tdAksi.className = 'px-4 py-3 text-center cell-nowrap';
         const btnWrap = document.createElement('div');
         btnWrap.className = 'inline-flex items-center justify-center gap-1.5';
 

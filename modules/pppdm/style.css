@@ -89,18 +89,64 @@ body {
 }
 
 table th {
-    white-space: normal;
-    overflow-wrap: break-word;
-    word-break: break-word;
+    white-space: nowrap;
+    word-break: normal;
+    overflow-wrap: normal;
+    vertical-align: middle;
 }
 
-table td,
-.school-name-wrap {
-    white-space: normal !important;
+table th.th-wrap {
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: normal;
+}
+
+table td {
+    white-space: normal;
+    word-break: normal;
     overflow-wrap: break-word;
-    word-wrap: break-word;
-    word-break: break-word;
     line-height: 1.45;
+    vertical-align: middle;
+}
+
+.cell-nowrap,
+.cell-code,
+.cell-bil,
+.badge-nowrap,
+table td.whitespace-nowrap,
+table th.whitespace-nowrap {
+    white-space: nowrap !important;
+    word-break: normal !important;
+    overflow-wrap: normal !important;
+}
+
+.cell-bil {
+    width: 3.25rem;
+    min-width: 3.25rem;
+    text-align: center;
+}
+
+.cell-code {
+    min-width: 6.25rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.cell-multiword,
+.school-name-wrap {
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: break-word;
+    min-width: 12rem;
+    max-width: 24rem;
+    line-height: 1.45;
+}
+
+@media (max-width: 768px) {
+    .cell-multiword,
+    .school-name-wrap {
+        min-width: 10.5rem;
+        max-width: 16rem;
+    }
 }
 
 .btn-edit-program {
