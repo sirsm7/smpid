@@ -40,6 +40,7 @@ let programSubmitBusy = false;
 let penyertaanSubmitBusy = false;
 let pencapaianSubmitBusy = false;
 let editPencapaianSubmitBusy = false;
+let editProgramSubmitBusy = false;
 const ADMIN_ROLES = ['SUPER_ADMIN', 'ADMIN', 'PPD_UNIT', 'JPNMEL'];
 const ALLOWED_PPPDM_PERINGKAT = ['NEGERI', 'KEBANGSAAN'];
 
@@ -753,8 +754,11 @@ function renderTable(dataList) {
         tdKod.textContent = toUpperText(s.kod);
 
         const tdNama = document.createElement('td');
-        tdNama.className = 'px-6 py-3 font-bold text-slate-700 text-xs md:text-sm';
-        tdNama.appendChild(document.createTextNode(toUpperText(s.nama, '-')));
+        tdNama.className = 'px-6 py-3 font-bold text-slate-700 text-xs md:text-sm school-name-wrap whitespace-normal break-words min-w-[200px]';
+        const namaSpan = document.createElement('div');
+        namaSpan.className = 'school-name-wrap whitespace-normal break-words leading-snug';
+        namaSpan.textContent = toUpperText(s.nama, '-');
+        tdNama.appendChild(namaSpan);
 
         const metaDiv = document.createElement('div');
         metaDiv.className = 'flex items-center gap-2 mt-0.5';
@@ -900,18 +904,49 @@ function renderProgramTable() {
         return;
     }
 
+    const isAdmin = isPppdmAdminUser();
     const fragment = document.createDocumentFragment();
     progArray.forEach((prog, index) => {
         const sPrev = prog.stats[yearPrev] || { SR: 0, SM: 0, Total: 0 };
         const sCurr = prog.stats[yearCurrent] || { SR: 0, SM: 0, Total: 0 };
+        const progUpper = toUpperText(prog.name);
 
         const rowClass = sCurr.Total === 0 ? 'bg-slate-50/70 opacity-75' : 'bg-white hover:bg-purple-50/30';
         const tr = document.createElement('tr');
         tr.className = `${rowClass} border-b border-slate-100 transition duration-200`;
 
-        const cells = [
-            { text: String(index + 1), cls: 'px-6 py-3 text-center text-xs font-bold text-slate-400' },
-            { text: toUpperText(prog.name), cls: 'px-6 py-3 font-bold text-slate-700 text-xs md:text-sm leading-snug' },
+        const tdBil = document.createElement('td');
+        tdBil.className = 'px-6 py-3 text-center text-xs font-bold text-slate-400';
+        tdBil.textContent = String(index + 1);
+        tr.appendChild(tdBil);
+
+        const tdProg = document.createElement('td');
+        tdProg.className = 'px-6 py-3 font-bold text-slate-700 text-xs md:text-sm leading-snug school-name-wrap whitespace-normal break-words';
+        const progFlex = document.createElement('div');
+        progFlex.className = 'flex items-center justify-between gap-2';
+        const progLabel = document.createElement('span');
+        progLabel.className = 'school-name-wrap whitespace-normal break-words flex-1 min-w-0';
+        progLabel.textContent = progUpper;
+        progFlex.appendChild(progLabel);
+
+        if (isAdmin) {
+            const matchedProg = pppdmProgramsList.find(p => toUpperText(p.nama_program) === progUpper);
+            const btnEdit = document.createElement('button');
+            btnEdit.type = 'button';
+            btnEdit.className = 'btn-edit-program shrink-0';
+            btnEdit.title = 'EDIT NAMA PERTANDINGAN';
+            const editIcon = document.createElement('i');
+            editIcon.className = 'fas fa-edit text-xs';
+            btnEdit.appendChild(editIcon);
+            btnEdit.addEventListener('click', () => {
+                window.openModalEditProgramPppdm(matchedProg ? matchedProg.id : '', progUpper);
+            });
+            progFlex.appendChild(btnEdit);
+        }
+        tdProg.appendChild(progFlex);
+        tr.appendChild(tdProg);
+
+        const numCells = [
             { text: String(sPrev.SR), cls: 'px-3 py-3 text-center text-xs font-medium text-slate-500 bg-slate-50/50' },
             { text: String(sPrev.SM), cls: 'px-3 py-3 text-center text-xs font-medium text-slate-500 bg-slate-50/50' },
             { text: String(sPrev.Total), cls: 'px-3 py-3 text-center text-xs font-black text-slate-600 bg-slate-100/60' },
@@ -920,7 +955,7 @@ function renderProgramTable() {
             { text: String(sCurr.Total), cls: 'px-3 py-3 text-center text-sm font-black text-green-700 bg-green-50/60' }
         ];
 
-        cells.forEach(c => {
+        numCells.forEach(c => {
             const td = document.createElement('td');
             td.className = c.cls;
             td.textContent = c.text;
@@ -1044,7 +1079,7 @@ function populateDetailCard(school) {
 
                 if (ach.nama_peserta && ach.nama_peserta !== school.nama) {
                     const pesertaLine = document.createElement('div');
-                    pesertaLine.className = 'text-[10px] font-semibold text-slate-500';
+                    pesertaLine.className = 'text-[10px] font-semibold text-slate-500 school-name-wrap whitespace-normal break-words';
                     pesertaLine.textContent = `PESERTA / PASUKAN: ${ach.nama_peserta}`;
                     leftWrap.appendChild(pesertaLine);
                 }
@@ -1120,8 +1155,9 @@ window.handleSearch = function(query) {
             const div = document.createElement('div');
             div.className = 'min-h-[44px] p-3 hover:bg-blue-50 cursor-pointer transition flex justify-between items-center border-b border-slate-50 last:border-0';
             const infoWrap = document.createElement('div');
+            infoWrap.className = 'min-w-0 flex-1 pr-2';
             const nameDiv = document.createElement('div');
-            nameDiv.className = 'font-bold text-xs text-slate-800';
+            nameDiv.className = 'font-bold text-xs text-slate-800 school-name-wrap whitespace-normal break-words leading-snug';
             nameDiv.textContent = toUpperText(s.nama);
             const kodDiv = document.createElement('div');
             kodDiv.className = 'text-[9px] text-slate-400 font-mono font-bold';
@@ -1224,7 +1260,7 @@ function renderAdminProgramTable() {
     if (pppdmProgramsList.length === 0) {
         const tr = document.createElement('tr');
         const td = document.createElement('td');
-        td.colSpan = 2;
+        td.colSpan = 3;
         td.className = 'p-6 text-center text-slate-400 italic';
         td.textContent = 'TIADA PERTANDINGAN DIDAFTARKAN LAGI.';
         tr.appendChild(td);
@@ -1238,7 +1274,7 @@ function renderAdminProgramTable() {
         tr.className = 'hover:bg-slate-50 transition';
 
         const tdNama = document.createElement('td');
-        tdNama.className = 'px-4 py-2.5 font-semibold text-slate-700';
+        tdNama.className = 'px-4 py-2.5 font-semibold text-slate-700 school-name-wrap whitespace-normal break-words';
         tdNama.textContent = toUpperText(prog.nama_program);
 
         const tdStatus = document.createElement('td');
@@ -1256,8 +1292,23 @@ function renderAdminProgramTable() {
         });
         tdStatus.appendChild(btnStatus);
 
+        const tdAksi = document.createElement('td');
+        tdAksi.className = 'px-4 py-2.5 text-center';
+        const btnEdit = document.createElement('button');
+        btnEdit.type = 'button';
+        btnEdit.className = 'btn-edit-program';
+        btnEdit.title = 'EDIT NAMA PERTANDINGAN';
+        const editIcon = document.createElement('i');
+        editIcon.className = 'fas fa-edit text-xs';
+        btnEdit.appendChild(editIcon);
+        btnEdit.addEventListener('click', () => {
+            window.openModalEditProgramPppdm(prog.id, prog.nama_program);
+        });
+        tdAksi.appendChild(btnEdit);
+
         tr.appendChild(tdNama);
         tr.appendChild(tdStatus);
+        tr.appendChild(tdAksi);
         fragment.appendChild(tr);
     });
     tbody.appendChild(fragment);
@@ -1408,6 +1459,105 @@ async function toggleProgramStatusPppdm(prog) {
         programSubmitBusy = false;
     }
 }
+
+window.openModalEditProgramPppdm = function(programId, namaProgramAsal) {
+    if (!isPppdmAdminUser()) {
+        Swal.fire('AKSES DITOLAK', 'HANYA PENTADBIR PPPDM BOLEH MENGEDIT NAMA PERTANDINGAN.', 'error');
+        return;
+    }
+
+    const cleanOldName = toUpperText(namaProgramAsal);
+    const matched = pppdmProgramsList.find(
+        p => (programId && String(p.id) === String(programId)) || toUpperText(p.nama_program) === cleanOldName
+    );
+
+    if (!matched) {
+        Swal.fire('REKOD TIDAK DITEMUI', 'PERTANDINGAN INI TIDAK DITEMUI DALAM SENARAI BERDAFTAR PPPDM.', 'warning');
+        return;
+    }
+
+    const targetIdEl = document.getElementById('editPppdmProgramTargetId');
+    const oldNameInputEl = document.getElementById('editPppdmProgramOldName');
+    const displayOldEl = document.getElementById('displayEditPppdmProgramOldName');
+    const newNameInputEl = document.getElementById('inputEditPppdmProgramNewName');
+
+    if (targetIdEl) targetIdEl.value = String(matched.id);
+    if (oldNameInputEl) oldNameInputEl.value = toUpperText(matched.nama_program);
+    if (displayOldEl) displayOldEl.textContent = toUpperText(matched.nama_program);
+    if (newNameInputEl) newNameInputEl.value = toUpperText(matched.nama_program);
+
+    const modal = document.getElementById('modalEditProgramPppdm');
+    if (modal) modal.classList.remove('hidden');
+};
+
+window.closeModalEditProgramPppdm = function() {
+    const modal = document.getElementById('modalEditProgramPppdm');
+    if (modal) modal.classList.add('hidden');
+};
+
+window.simpanEditNamaProgramPppdm = async function() {
+    if (!isPppdmAdminUser() || editProgramSubmitBusy) return;
+
+    const targetId = document.getElementById('editPppdmProgramTargetId')?.value || '';
+    const oldName = toUpperText(document.getElementById('editPppdmProgramOldName')?.value);
+    const newName = toUpperText(document.getElementById('inputEditPppdmProgramNewName')?.value);
+    const btn = document.getElementById('btnSimpanEditProgramPppdm');
+
+    if (!newName) {
+        Swal.fire('MAKLUMAT TIDAK LENGKAP', 'SILA MASUKKAN NAMA PERTANDINGAN BAHARU.', 'warning');
+        return;
+    }
+
+    const targetProg = pppdmProgramsList.find(
+        p => (targetId && String(p.id) === String(targetId)) || toUpperText(p.nama_program) === oldName
+    );
+    if (!targetProg) {
+        Swal.fire('RALAT', 'PERTANDINGAN SASARAN TIDAK DITEMUI.', 'error');
+        return;
+    }
+
+    if (newName === toUpperText(targetProg.nama_program)) {
+        window.closeModalEditProgramPppdm();
+        return;
+    }
+
+    const isDuplicate = pppdmProgramsList.some(
+        p => String(p.id) !== String(targetProg.id) && toUpperText(p.nama_program) === newName
+    );
+    if (isDuplicate) {
+        Swal.fire('NAMA SUDAH WUJUD', 'NAMA PERTANDINGAN BAHARU INI SUDAH DIGUNAKAN OLEH PROGRAM LAIN.', 'warning');
+        return;
+    }
+
+    editProgramSubmitBusy = true;
+    if (btn) btn.disabled = true;
+
+    try {
+        await upsertProgramWithFallback({
+            kod_program: targetProg.kod_program,
+            nama_program: newName,
+            kategori: targetProg.kategori || 'DIGITAL',
+            status_aktif: targetProg.status_aktif !== false
+        });
+
+        window.closeModalEditProgramPppdm();
+        await loadPppdmPrograms();
+        await fetchData();
+
+        Swal.fire({
+            icon: 'success',
+            title: 'NAMA PERTANDINGAN DIKEMAS KINI',
+            text: `BERJAYA DITUKAR KEPADA ${newName}.`,
+            timer: 1800,
+            showConfirmButton: false
+        });
+    } catch (err) {
+        Swal.fire('RALAT KEMAS KINI', toUpperText(err && err.message, 'GAGAL MENGEMAS KINI NAMA PERTANDINGAN.'), 'error');
+    } finally {
+        editProgramSubmitBusy = false;
+        if (btn) btn.disabled = false;
+    }
+};
 
 function populateTahunPenyertaanDropdown() {
     const select = document.getElementById('selectTahunPenyertaanPppdm');
@@ -1602,7 +1752,7 @@ window.renderBulkSchoolChecklist = function() {
         infoDiv.className = 'min-w-0 flex-1';
 
         const nameDiv = document.createElement('div');
-        nameDiv.className = 'text-xs font-bold text-slate-800 truncate';
+        nameDiv.className = 'text-xs font-bold text-slate-800 school-name-wrap whitespace-normal break-words leading-snug';
         nameDiv.title = toUpperText(s.nama_sekolah, s.kod_sekolah);
         nameDiv.textContent = toUpperText(s.nama_sekolah, s.kod_sekolah);
 
@@ -1839,7 +1989,7 @@ function renderCsvPreviewTable(rows) {
         tdKod.textContent = toUpperText(r.kod_sekolah);
 
         const tdNama = document.createElement('td');
-        tdNama.className = 'px-3 py-2 font-semibold text-slate-700';
+        tdNama.className = 'px-3 py-2 font-semibold text-slate-700 school-name-wrap whitespace-normal break-words';
         tdNama.textContent = toUpperText(r.nama_sekolah);
 
         const tdProg = document.createElement('td');
@@ -2142,9 +2292,9 @@ function renderSenaraiPencapaianModalTable(namaProgram, tahunVal) {
         tr.className = 'hover:bg-amber-50/40 transition';
 
         const tdSekolah = document.createElement('td');
-        tdSekolah.className = 'px-4 py-2.5';
+        tdSekolah.className = 'px-4 py-2.5 school-name-wrap whitespace-normal break-words';
         const namaDiv = document.createElement('div');
-        namaDiv.className = 'font-bold text-slate-800 leading-snug';
+        namaDiv.className = 'font-bold text-slate-800 leading-snug school-name-wrap whitespace-normal break-words';
         namaDiv.textContent = `${namaSekolah} (${kod})`;
         tdSekolah.appendChild(namaDiv);
 
@@ -2481,12 +2631,12 @@ window.renderAllPencapaianTable = function() {
         tdBil.textContent = String(index + 1);
 
         const tdSekolah = document.createElement('td');
-        tdSekolah.className = 'px-4 py-3';
+        tdSekolah.className = 'px-4 py-3 school-name-wrap whitespace-normal break-words';
         const kodDiv = document.createElement('div');
         kodDiv.className = 'font-mono text-[11px] font-black text-indigo-600';
         kodDiv.textContent = kodUpper;
         const sekDiv = document.createElement('div');
-        sekDiv.className = 'text-xs font-bold text-slate-800 leading-snug';
+        sekDiv.className = 'text-xs font-bold text-slate-800 leading-snug school-name-wrap whitespace-normal break-words';
         sekDiv.textContent = namaSekolah;
         tdSekolah.appendChild(kodDiv);
         tdSekolah.appendChild(sekDiv);

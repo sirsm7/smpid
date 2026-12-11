@@ -7,8 +7,8 @@
  * 3. Pembersihan cache (invalidasi) dilakukan secara bersasar tanpa mengganggu cache yang tidak berkaitan.
  */
 
-import { getDatabaseClient } from '../core/db.js';
-import { IDBCache } from '../core/idb.js';
+import { getDatabaseClient } from '/js/core/db.js';
+import { IDBCache } from '/js/core/idb.js';
 
 export const AchievementService = {
     /**
@@ -197,9 +197,7 @@ export const AchievementService = {
                 .eq('kategori', 'GURU')
                 .neq('id', excludeId); 
             
-            if (error) console.warn("[Service] Auto-sync jawatan gagal:", error);
-        } catch (e) {
-            console.error("[Service] Ralat sync jawatan:", e);
+            } catch {
         }
     },
 
@@ -255,5 +253,65 @@ export const AchievementService = {
         await IDBCache.invalidateByPrefix('GLOBAL_achievement_school_');
         await IDBCache.invalidateByPrefix('achievement_all_');
         return { success: true };
+    },
+
+    async updateProgramName(id, newNamaPertandingan) {
+        const cleanName = String(newNamaPertandingan || '').trim().toUpperCase();
+        if (!id || !cleanName) {
+            throw new Error('Nama pertandingan baharu tidak boleh kosong.');
+        }
+
+        const db = getDatabaseClient();
+        const { data: record } = await db
+            .from('smpid_pencapaian')
+            .select('kod_sekolah')
+            .eq('id', id)
+            .single();
+
+        const { data, error } = await db
+            .from('smpid_pencapaian')
+            .update({ nama_pertandingan: cleanName })
+            .eq('id', id)
+            .select()
+            .single();
+
+        if (error) throw error;
+
+        await this._invalidateTargetedCache(record ? record.kod_sekolah : null);
+        return { success: true, data };
+    },
+
+    async batchUpdateProgramName(oldNamaPertandingan, newNamaPertandingan, filters = {}) {
+        const oldName = String(oldNamaPertandingan || '').trim();
+        const newName = String(newNamaPertandingan || '').trim().toUpperCase();
+        if (!oldName || !newName) {
+            throw new Error('Nama pertandingan asal dan baharu diperlukan.');
+        }
+        if (oldName === newName) {
+            return { success: true, updatedCount: 0 };
+        }
+
+        const db = getDatabaseClient();
+        let query = db
+            .from('smpid_pencapaian')
+            .update({ nama_pertandingan: newName })
+            .eq('nama_pertandingan', oldName);
+
+        if (filters && filters.tahun && filters.tahun !== 'ALL') {
+            query = query.eq('tahun', parseInt(filters.tahun, 10));
+        }
+        if (filters && filters.kodSekolah && filters.kodSekolah !== 'ALL') {
+            query = query.eq('kod_sekolah', filters.kodSekolah);
+        }
+        if (filters && Array.isArray(filters.kodSekolahList) && filters.kodSekolahList.length > 0) {
+            query = query.in('kod_sekolah', filters.kodSekolahList);
+        }
+
+        const { data, error } = await query.select('id, kod_sekolah');
+        if (error) throw error;
+
+        await IDBCache.invalidateByPrefix('GLOBAL_achievement_school_');
+        await IDBCache.invalidateByPrefix('achievement_all_');
+        return { success: true, updatedCount: Array.isArray(data) ? data.length : 0 };
     }
 };
