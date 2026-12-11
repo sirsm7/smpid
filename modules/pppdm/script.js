@@ -1358,26 +1358,22 @@ window.closeModalPppdmProgram = function() {
 };
 
 async function upsertProgramWithFallback(payload) {
-    const directRes = await db
-        .from('smpid_pppdm_program')
-        .upsert(payload, { onConflict: 'kod_program' })
-        .select('id, kod_program, nama_program, kategori, status_aktif');
-
-    if (!directRes.error && Array.isArray(directRes.data) && directRes.data.length > 0) {
-        return directRes.data[0];
-    }
-
-    const rpcRes = await db.rpc('nadim_upsert_batch', {
-        p_table: 'smpid_pppdm_program',
-        p_rows: [payload],
-        p_conflict_column: 'kod_program',
-        p_admin_email: getCurrentAdminIdentifier()
+    const { data, error } = await db.rpc('nadim_pppdm_upsert_program', {
+        p_id: payload.id ? Number(payload.id) : null,
+        p_kod_program: payload.kod_program || null,
+        p_nama_program: payload.nama_program,
+        p_kategori: payload.kategori || 'DIGITAL',
+        p_status_aktif: payload.status_aktif !== false,
+        p_admin_id: getCurrentAdminIdentifier()
     });
 
-    if (rpcRes.error) {
-        throw directRes.error || new Error('PELAYAN TIDAK MENGESAHKAN REKOD PROGRAM YANG DISIMPAN.');
+    if (error) {
+        throw error;
     }
-    return payload;
+    if (!Array.isArray(data) || data.length === 0) {
+        throw new Error('PELAYAN TIDAK MENGESAHKAN REKOD PROGRAM YANG DISIMPAN.');
+    }
+    return data[0];
 }
 
 function generateAutoProgramCode() {
@@ -1447,9 +1443,10 @@ async function toggleProgramStatusPppdm(prog) {
     programSubmitBusy = true;
     try {
         await upsertProgramWithFallback({
+            id: prog.id,
             kod_program: prog.kod_program,
             nama_program: prog.nama_program,
-            kategori: 'DIGITAL',
+            kategori: prog.kategori || 'DIGITAL',
             status_aktif: prog.status_aktif === false
         });
         await loadPppdmPrograms();
@@ -1534,6 +1531,7 @@ window.simpanEditNamaProgramPppdm = async function() {
 
     try {
         await upsertProgramWithFallback({
+            id: targetProg.id,
             kod_program: targetProg.kod_program,
             nama_program: newName,
             kategori: targetProg.kategori || 'DIGITAL',
