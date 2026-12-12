@@ -336,7 +336,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div class="glass-card p-4 border-l-4 border-indigo-600 flex items-center justify-between">
                         <div>
-                            <p class="text-[10px] font-black text-slate-400 uppercase tracking-wider">Rekod PPPDM (<span id="lbl-pencapaian-year">-</span>)</p>
+                            <p class="text-[10px] font-black text-slate-400 uppercase tracking-wider">Jumlah Penyertaan Dikira (<span id="lbl-pencapaian-year">-</span>)</p>
                             <h3 id="kpi-all-pencapaian-total" class="text-2xl font-black text-slate-800 mt-1">0</h3>
                         </div>
                         <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-lg shrink-0">
@@ -368,12 +368,9 @@
                         <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
                             <h3 class="font-bold text-slate-800 flex items-center gap-2 text-sm uppercase">
                                 <div class="p-2 bg-amber-100 rounded-lg text-amber-600"><i class="fas fa-trophy"></i></div>
-                                Rekod Keseluruhan Penyertaan &amp; Pencapaian Tahun <span id="badgePencapaianYearTitle" class="text-indigo-600 font-black">-</span>
+                                Senarai Rekod Pencapaian (Negeri &amp; Kebangsaan) Tahun <span id="badgePencapaianYearTitle" class="text-indigo-600 font-black">-</span>
                             </h3>
                             <div class="flex flex-wrap items-center gap-2 w-full md:w-auto">
-                                <button type="button" id="btnQuickFilterPenyertaan" onclick="toggleQuickPenyertaanFilter()" class="min-h-[44px] bg-white hover:bg-amber-50 text-slate-700 border border-slate-300 px-4 py-2 rounded-lg text-xs font-bold uppercase transition flex items-center gap-2 shadow-sm whitespace-nowrap">
-                                    <i class="fas fa-filter text-amber-500"></i> Penyertaan Sahaja
-                                </button>
                                 <button type="button" onclick="downloadAllPencapaianCSV()" class="min-h-[44px] bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg text-xs font-bold uppercase transition flex items-center gap-2 shadow-sm whitespace-nowrap">
                                     <i class="fas fa-download"></i> Eksport CSV
                                 </button>
@@ -392,10 +389,9 @@
                                 <option value="ALL">SEMUA PERTANDINGAN</option>
                             </select>
                             <select id="filterPencapaianPeringkat" aria-label="Tapis Tahap Peringkat PPPDM" onchange="renderAllPencapaianTable()" class="min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold uppercase outline-none focus:border-indigo-500">
-                                <option value="ALL">SEMUA PERINGKAT &amp; TAHAP</option>
+                                <option value="ALL">SEMUA PERINGKAT (NEGERI &amp; KEBANGSAAN)</option>
                                 <option value="KEBANGSAAN">KEBANGSAAN</option>
                                 <option value="NEGERI">NEGERI</option>
-                                <option value="PENYERTAAN">PENYERTAAN SAHAJA</option>
                             </select>
                             <select id="filterPencapaianJenis" aria-label="Tapis Jenis Sekolah PPPDM" onchange="setJenisSekolahFilter(this.value)" class="min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold uppercase outline-none focus:border-indigo-500">
                                 <option value="ALL">SEMUA SEKOLAH (SR &amp; SM)</option>
@@ -409,9 +405,7 @@
                                 <span class="text-[11px] font-black text-indigo-800 bg-indigo-50 border border-indigo-200 px-3 py-1.5 rounded-lg uppercase">
                                     <i class="fas fa-check-square mr-1.5 text-indigo-600"></i><span id="countSelectedPppdmPencapaian">0</span> Rekod Dipilih
                                 </span>
-                                <button type="button" onclick="selectVisiblePenyertaanPppdm()" class="min-h-[40px] px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-[11px] font-bold uppercase transition">
-                                    Pilih Semua Penyertaan Paparan
-                                </button>
+                                
                                 <button type="button" onclick="clearSelectedPppdmPencapaian()" class="min-h-[40px] px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-300 text-[11px] font-bold uppercase transition">
                                     Nyahpilih
                                 </button>
@@ -439,7 +433,7 @@
                                 </tr>
                             </thead>
                             <tbody id="tbodyAllPencapaianPppdm" class="divide-y divide-slate-100 bg-white uppercase">
-                                <tr><td colspan="7" class="p-8 text-center text-slate-400 italic">Memuatkan rekod PPPDM...</td></tr>
+                                <tr><td colspan="7" class="p-8 text-center text-slate-400 italic">Memuatkan rekod pencapaian PPPDM...</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -914,7 +908,7 @@
         </main>
     </div>
 
-    <script type="module" src="/modules/pppdm/script.js?v=2026.16"></script>
+    <script type="module" src="/modules/pppdm/script.js?v=2026.17"></script>
 
     <script>
         const referrer = document.referrer || '';

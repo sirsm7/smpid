@@ -2543,25 +2543,31 @@ window.renderAllPencapaianTable = function() {
 
     syncQuickFilterPenyertaanButton();
 
-    const validYearIds = new Set();
     const yearScoped = allPencapaianRecords.filter(item => {
         if (Number(item && item.tahun) !== Number(yearCurrent)) return false;
         if (activeJenisFilter !== 'ALL') {
             const sType = getSchoolType(item.kod_sekolah);
             if (sType !== activeJenisFilter) return false;
         }
-        validYearIds.add(String(item.id));
+        return true;
+    });
+
+    const validAchievementIds = new Set();
+    const achievementOnlyRecords = yearScoped.filter(item => {
+        const isAward = ALLOWED_PPPDM_PERINGKAT.includes(toUpperText(item.peringkat)) && Boolean(item.pencapaian);
+        if (!isAward) return false;
+        validAchievementIds.add(String(item.id));
         return true;
     });
 
     selectedPppdmPencapaianIds.forEach(idStr => {
-        if (!validYearIds.has(idStr)) {
+        if (!validAchievementIds.has(idStr)) {
             selectedPppdmPencapaianIds.delete(idStr);
         }
     });
 
-    const countNegeri = yearScoped.filter(item => item.peringkat === 'NEGERI' && Boolean(item.pencapaian)).length;
-    const countKebangsaan = yearScoped.filter(item => item.peringkat === 'KEBANGSAAN' && Boolean(item.pencapaian)).length;
+    const countNegeri = achievementOnlyRecords.filter(item => item.peringkat === 'NEGERI').length;
+    const countKebangsaan = achievementOnlyRecords.filter(item => item.peringkat === 'KEBANGSAAN').length;
 
     const setTxt = (id, val) => {
         const el = document.getElementById(id);
@@ -2577,13 +2583,12 @@ window.renderAllPencapaianTable = function() {
     const peringkatFilter = document.getElementById('filterPencapaianPeringkat')?.value || 'ALL';
     const searchKeyword = toUpperText(document.getElementById('searchPencapaianPppdm')?.value);
 
-    const filtered = yearScoped.filter(item => {
+    const filtered = achievementOnlyRecords.filter(item => {
         if (programFilter !== 'ALL' && String(item.program_id) !== String(programFilter)) {
             return false;
         }
 
         if (peringkatFilter !== 'ALL') {
-            if (peringkatFilter === 'PENYERTAAN' && item.peringkat !== 'PENYERTAAN') return false;
             if (peringkatFilter === 'NEGERI' && item.peringkat !== 'NEGERI') return false;
             if (peringkatFilter === 'KEBANGSAAN' && item.peringkat !== 'KEBANGSAAN') return false;
         }
@@ -2616,7 +2621,7 @@ window.renderAllPencapaianTable = function() {
         const emptyTd = document.createElement('td');
         emptyTd.colSpan = isAdmin ? 8 : 7;
         emptyTd.className = 'p-8 text-center text-slate-400 font-bold text-xs italic';
-        emptyTd.textContent = `TIADA REKOD PENYERTAAN ATAU PENCAPAIAN PPPDM DITEMUI BAGI TAHUN ${yearCurrent}.`;
+        emptyTd.textContent = `TIADA REKOD PENCAPAIAN (NEGERI / KEBANGSAAN) DITEMUI BAGI TAHUN ${yearCurrent}.`;
         emptyTr.appendChild(emptyTd);
         tbody.appendChild(emptyTr);
         updateBulkSelectionPppdmUI();
@@ -2628,18 +2633,15 @@ window.renderAllPencapaianTable = function() {
         const itemIdStr = String(item.id);
         const kodUpper = toUpperText(item.kod_sekolah);
         const namaSekolah = resolveSchoolDisplayName(kodUpper);
-        const peringkatUpper = toUpperText(item.peringkat, 'PENYERTAAN');
-        const hasAward = ALLOWED_PPPDM_PERINGKAT.includes(peringkatUpper) && Boolean(item.pencapaian);
-        const pencapaianDisplay = hasAward ? toUpperText(item.pencapaian) : 'PENYERTAAN';
+        const peringkatUpper = toUpperText(item.peringkat);
+        const pencapaianDisplay = toUpperText(item.pencapaian);
         const pesertaDisplay = toUpperText(item.nama_peserta, '-');
 
         const tr = document.createElement('tr');
         const isRowSelected = isAdmin && selectedPppdmPencapaianIds.has(itemIdStr);
         tr.className = isRowSelected
             ? 'bg-indigo-50/80 hover:bg-indigo-100/70 transition border-b border-indigo-200'
-            : hasAward
-                ? 'bg-amber-50/20 hover:bg-amber-50/50 transition border-b border-slate-100'
-                : 'hover:bg-indigo-50/40 transition border-b border-slate-100';
+            : 'bg-amber-50/20 hover:bg-amber-50/50 transition border-b border-slate-100';
 
         if (isAdmin) {
             const tdCb = document.createElement('td');
@@ -2689,10 +2691,8 @@ window.renderAllPencapaianTable = function() {
         const lvlBadge = document.createElement('span');
         if (peringkatUpper === 'KEBANGSAAN') {
             lvlBadge.className = 'inline-block px-2 py-0.5 rounded bg-purple-100 text-purple-700 border border-purple-200 text-[10px] font-black badge-nowrap';
-        } else if (peringkatUpper === 'NEGERI') {
-            lvlBadge.className = 'inline-block px-2 py-0.5 rounded bg-blue-100 text-blue-700 border border-blue-200 text-[10px] font-black badge-nowrap';
         } else {
-            lvlBadge.className = 'inline-block px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-black badge-nowrap';
+            lvlBadge.className = 'inline-block px-2 py-0.5 rounded bg-blue-100 text-blue-700 border border-blue-200 text-[10px] font-black badge-nowrap';
         }
         lvlBadge.textContent = peringkatUpper;
         tdPeringkat.appendChild(lvlBadge);
@@ -2700,9 +2700,7 @@ window.renderAllPencapaianTable = function() {
         const tdPencapaian = document.createElement('td');
         tdPencapaian.className = 'px-4 py-3 text-center cell-nowrap';
         const awardBadge = document.createElement('span');
-        awardBadge.className = hasAward
-            ? 'inline-block px-2.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-black badge-nowrap'
-            : 'inline-block px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold badge-nowrap';
+        awardBadge.className = 'inline-block px-2.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-black badge-nowrap';
         awardBadge.textContent = pencapaianDisplay;
         tdPencapaian.appendChild(awardBadge);
 
@@ -2766,7 +2764,7 @@ window.renderAllPencapaianTable = function() {
 
 window.downloadAllPencapaianCSV = function() {
     if (!filteredAllPencapaianForCSV || filteredAllPencapaianForCSV.length === 0) {
-        Swal.fire('TIADA DATA', `TIADA REKOD PPPDM UNTUK DIEKSPORT BAGI TAHUN ${yearCurrent}.`, 'info');
+        Swal.fire('TIADA DATA', `TIADA REKOD PENCAPAIAN PPPDM UNTUK DIEKSPORT BAGI TAHUN ${yearCurrent}.`, 'info');
         return;
     }
 
@@ -2775,7 +2773,7 @@ window.downloadAllPencapaianCSV = function() {
     filteredAllPencapaianForCSV.forEach((item, idx) => {
         const clean = str => `"${toUpperText(str).replace(/"/g, '""')}"`;
         const namaSekolah = resolveSchoolDisplayName(item.kod_sekolah);
-        const pencapaianVal = ALLOWED_PPPDM_PERINGKAT.includes(item.peringkat) && item.pencapaian ? item.pencapaian : 'PENYERTAAN';
+        const pencapaianVal = toUpperText(item.pencapaian);
 
         const row = [
             idx + 1,
@@ -3050,20 +3048,17 @@ window.padamRekodPencapaianKeseluruhan = async function(id) {
 function syncQuickFilterPenyertaanButton() {
     const btn = document.getElementById('btnQuickFilterPenyertaan');
     const select = document.getElementById('filterPencapaianPeringkat');
-    if (!btn || !select) return;
-
-    const isPenyertaanOnly = select.value === 'PENYERTAAN';
-    if (isPenyertaanOnly) {
-        btn.className = 'min-h-[44px] bg-amber-500 hover:bg-amber-600 text-slate-950 border border-amber-600 px-4 py-2 rounded-lg text-xs font-black uppercase transition flex items-center gap-2 shadow-sm whitespace-nowrap';
-    } else {
-        btn.className = 'min-h-[44px] bg-white hover:bg-amber-50 text-slate-700 border border-slate-300 px-4 py-2 rounded-lg text-xs font-bold uppercase transition flex items-center gap-2 shadow-sm whitespace-nowrap';
+    if (btn) {
+        btn.classList.add('hidden');
+    }
+    if (select && select.value === 'PENYERTAAN') {
+        select.value = 'ALL';
     }
 }
 
 window.toggleQuickPenyertaanFilter = function() {
     const select = document.getElementById('filterPencapaianPeringkat');
-    if (!select) return;
-    select.value = select.value === 'PENYERTAAN' ? 'ALL' : 'PENYERTAAN';
+    if (select) select.value = 'ALL';
     window.renderAllPencapaianTable();
 };
 
@@ -3129,18 +3124,7 @@ window.toggleSelectAllPppdmPencapaian = function(checkboxEl) {
 
 window.selectVisiblePenyertaanPppdm = function() {
     if (!isPppdmAdminUser()) return;
-    const visibleItems = Array.isArray(filteredAllPencapaianForCSV) ? filteredAllPencapaianForCSV : [];
-    const penyertaanItems = visibleItems.filter(item => item.peringkat === 'PENYERTAAN');
-
-    if (penyertaanItems.length === 0) {
-        Swal.fire('TIADA REKOD PENYERTAAN', 'TIADA REKOD BERSTATUS PENYERTAAN SAHAJA DALAM PAPARAN SEMASA.', 'info');
-        return;
-    }
-
-    penyertaanItems.forEach(item => {
-        selectedPppdmPencapaianIds.add(String(item.id));
-    });
-
+    Swal.fire('MAKLUMAN', 'REKOD PENYERTAAN TIDAK DIPAPARKAN DALAM JADUAL PENCAPAIAN.', 'info');
     window.renderAllPencapaianTable();
 };
 
@@ -3222,7 +3206,7 @@ window.openModalBulkEditPencapaianPppdm = function() {
         return;
     }
 
-    const selectedRecords = allPencapaianRecords.filter(r => selectedPppdmPencapaianIds.has(String(r.id)));
+    const selectedRecords = pencapaianRawList.filter(r => selectedPppdmPencapaianIds.has(String(r.id)));
     if (selectedRecords.length === 0) {
         Swal.fire('TIADA REKOD DIPILIH', 'SILA TANDAKAN SEKURANG-KURANGNYA SATU REKOD DALAM JADUAL.', 'warning');
         return;
@@ -3254,13 +3238,10 @@ window.openModalBulkEditPencapaianPppdm = function() {
     if (pesertaEl) pesertaEl.value = '';
     window.onChangeBulkEditPppdmPeringkat();
 
-    const penyertaanCount = selectedRecords.filter(r => r.peringkat === 'PENYERTAAN').length;
-    const awardCount = selectedRecords.length - penyertaanCount;
-
     const countBadge = document.getElementById('bulkEditSelectedCountBadge');
     const breakdownText = document.getElementById('bulkEditBreakdownText');
     if (countBadge) countBadge.textContent = `${selectedRecords.length} REKOD`;
-    if (breakdownText) breakdownText.textContent = `${penyertaanCount} PENYERTAAN • ${awardCount} PENCAPAIAN`;
+    if (breakdownText) breakdownText.textContent = `${selectedRecords.length} REKOD PENCAPAIAN DIPILIH`;
 
     const modal = document.getElementById('modalBulkEditPencapaianPppdm');
     if (modal) modal.classList.remove('hidden');
