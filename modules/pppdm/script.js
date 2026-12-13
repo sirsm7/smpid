@@ -14,6 +14,9 @@ let schoolMetaByKod = {};
 
 let activeCardFilter = 'ALL';
 let activeJenisFilter = 'ALL';
+let activeAnalisaDaerahFilter = 'ALL';
+let activeProgramDaerahFilter = 'ALL';
+let activePencapaianDaerahFilter = 'ALL';
 let yearCurrent = new Date().getFullYear();
 let yearPrev = yearCurrent - 1;
 let availableYears = [yearCurrent];
@@ -112,7 +115,7 @@ function getSchoolType(kod) {
 
 function getSchoolDaerah(kod) {
     if (!kod) return 'TIADA REKOD';
-    return schoolDaerahMap[kod] || 'TIADA REKOD';
+    return toUpperText(schoolDaerahMap[kod] || schoolDaerahMap[toUpperText(kod)], 'TIADA REKOD');
 }
 
 async function fetchData() {
@@ -465,32 +468,61 @@ function processData(rawData) {
 }
 
 function populateDaerahFilter() {
-    const select = document.getElementById('filterDaerah');
-    if(!select) return;
+    const filterConfigs = [
+        { id: 'filterDaerah', getState: () => activeAnalisaDaerahFilter, setState: val => { activeAnalisaDaerahFilter = val; } },
+        { id: 'filterProgramDaerah', getState: () => activeProgramDaerahFilter, setState: val => { activeProgramDaerahFilter = val; } },
+        { id: 'filterPencapaianDaerah', getState: () => activePencapaianDaerahFilter, setState: val => { activePencapaianDaerahFilter = val; } }
+    ];
 
     const userRole = localStorage.getItem(APP_CONFIG.SESSION.USER_ROLE);
-    if (['SUPER_ADMIN', 'JPNMEL'].includes(userRole)) {
-        select.classList.remove('hidden');
-        clearElement(select);
-        const fragment = document.createDocumentFragment();
-        const defaultOpt = document.createElement('option');
-        defaultOpt.value = 'ALL';
-        defaultOpt.textContent = 'SEMUA DAERAH';
-        fragment.appendChild(defaultOpt);
+    const canSelectAllDaerah = ['SUPER_ADMIN', 'JPNMEL'].includes(userRole);
 
-        if (APP_CONFIG.PPD_MAPPING) {
-            const uniqueDaerahs = [...new Set(Object.values(APP_CONFIG.PPD_MAPPING))].sort();
+    const daerahSet = new Set();
+    if (APP_CONFIG.PPD_MAPPING) {
+        Object.values(APP_CONFIG.PPD_MAPPING).forEach(d => {
+            const normalized = toUpperText(d);
+            if (normalized) daerahSet.add(normalized);
+        });
+    }
+    globalData.forEach(s => {
+        const normalized = toUpperText(s && s.daerah);
+        if (normalized && normalized !== 'TIADA REKOD') {
+            daerahSet.add(normalized);
+        }
+    });
+    const uniqueDaerahs = [...daerahSet].sort();
+
+    filterConfigs.forEach(cfg => {
+        const select = document.getElementById(cfg.id);
+        if (!select) return;
+
+        if (canSelectAllDaerah) {
+            select.classList.remove('hidden');
+            clearElement(select);
+            const fragment = document.createDocumentFragment();
+            const defaultOpt = document.createElement('option');
+            defaultOpt.value = 'ALL';
+            defaultOpt.textContent = 'SEMUA DAERAH';
+            fragment.appendChild(defaultOpt);
+
             uniqueDaerahs.forEach(d => {
                 const opt = document.createElement('option');
                 opt.value = d;
-                opt.textContent = toUpperText(d);
+                opt.textContent = d;
                 fragment.appendChild(opt);
             });
+            select.appendChild(fragment);
+
+            const savedVal = toUpperText(cfg.getState(), 'ALL');
+            const validVal = savedVal !== 'ALL' && uniqueDaerahs.includes(savedVal) ? savedVal : 'ALL';
+            cfg.setState(validVal);
+            select.value = validVal;
+        } else {
+            cfg.setState('ALL');
+            select.value = 'ALL';
+            select.classList.add('hidden');
         }
-        select.appendChild(fragment);
-    } else {
-        select.classList.add('hidden');
-    }
+    });
 }
 
 function populateParlimenFilter() {
@@ -659,12 +691,28 @@ window.setCardFilter = function(type) {
 
 window.applyFilters = function() {
     const parlimenFilter = document.getElementById('filterParlimen')?.value || 'ALL';
-    const daerahFilter = document.getElementById('filterDaerah')?.value || 'ALL';
+    const daerahFilter = toUpperText(document.getElementById('filterDaerah')?.value, 'ALL');
+
+    if (daerahFilter !== activeAnalisaDaerahFilter) {
+        activeAnalisaDaerahFilter = daerahFilter;
+        activeProgramDaerahFilter = daerahFilter;
+        activePencapaianDaerahFilter = daerahFilter;
+
+        const progDaerahSelect = document.getElementById('filterProgramDaerah');
+        if (progDaerahSelect && progDaerahSelect.value !== daerahFilter) {
+            progDaerahSelect.value = daerahFilter;
+        }
+
+        const pencapaianDaerahSelect = document.getElementById('filterPencapaianDaerah');
+        if (pencapaianDaerahSelect && pencapaianDaerahSelect.value !== daerahFilter) {
+            pencapaianDaerahSelect.value = daerahFilter;
+        }
+    }
 
     let baseFiltered = [...globalData];
 
     if (daerahFilter !== 'ALL') {
-        baseFiltered = baseFiltered.filter(s => s.daerah === daerahFilter);
+        baseFiltered = baseFiltered.filter(s => toUpperText(s.daerah) === daerahFilter);
     }
     if (parlimenFilter !== 'ALL') {
         baseFiltered = baseFiltered.filter(s => s.parlimen === parlimenFilter);
@@ -674,7 +722,6 @@ window.applyFilters = function() {
     }
 
     updateKPICards(baseFiltered);
-    rebuildProgramStats(baseFiltered);
     renderProgramTable();
     window.renderAllPencapaianTable();
 
@@ -869,9 +916,46 @@ function renderTable(dataList) {
     tbody.appendChild(fragment);
 }
 
+function getProgramFilteredSchools() {
+    let list = [...globalData];
+    if (activeProgramDaerahFilter !== 'ALL') {
+        list = list.filter(s => toUpperText(s.daerah) === activeProgramDaerahFilter);
+    }
+    if (activeJenisFilter !== 'ALL') {
+        list = list.filter(s => s.type === activeJenisFilter);
+    }
+    return list;
+}
+
+window.setProgramDaerahFilter = function(daerahVal) {
+    const normalized = toUpperText(daerahVal, 'ALL');
+    activeProgramDaerahFilter = normalized;
+
+    const select = document.getElementById('filterProgramDaerah');
+    if (select && select.value !== normalized) {
+        select.value = normalized;
+    }
+
+    renderProgramTable();
+};
+
+window.setPencapaianDaerahFilter = function(daerahVal) {
+    const normalized = toUpperText(daerahVal, 'ALL');
+    activePencapaianDaerahFilter = normalized;
+
+    const select = document.getElementById('filterPencapaianDaerah');
+    if (select && select.value !== normalized) {
+        select.value = normalized;
+    }
+
+    window.renderAllPencapaianTable();
+};
+
 function renderProgramTable() {
     const tbody = document.getElementById('programTableBody');
     if(!tbody) return;
+
+    rebuildProgramStats(getProgramFilteredSchools());
 
     let progArray = Object.keys(programStats).map(name => {
         return {
@@ -2545,6 +2629,10 @@ window.renderAllPencapaianTable = function() {
 
     const yearScoped = allPencapaianRecords.filter(item => {
         if (Number(item && item.tahun) !== Number(yearCurrent)) return false;
+        if (activePencapaianDaerahFilter !== 'ALL') {
+            const sDaerah = getSchoolDaerah(item.kod_sekolah);
+            if (sDaerah !== activePencapaianDaerahFilter) return false;
+        }
         if (activeJenisFilter !== 'ALL') {
             const sType = getSchoolType(item.kod_sekolah);
             if (sType !== activeJenisFilter) return false;
@@ -2833,8 +2921,11 @@ async function copyTextToClipboard(text) {
     }
 }
 
-function getActiveScopeDescription() {
-    const daerahVal = toUpperText(document.getElementById('filterDaerah')?.value, 'ALL');
+function getActiveScopeDescription(daerahOverride = null, includeParlimen = true) {
+    const daerahVal = toUpperText(
+        daerahOverride !== null ? daerahOverride : document.getElementById('filterDaerah')?.value,
+        'ALL'
+    );
     const parlimenVal = toUpperText(document.getElementById('filterParlimen')?.value, 'ALL');
     const jenisLabel = activeJenisFilter === 'SM'
         ? 'Sekolah Menengah (SM)'
@@ -2842,6 +2933,9 @@ function getActiveScopeDescription() {
             ? 'Sekolah Rendah (SR)'
             : 'Semua Kategori Sekolah (SR & SM)';
     const daerahLabel = daerahVal !== 'ALL' ? `Daerah ${daerahVal}` : 'Semua Daerah';
+    if (!includeParlimen) {
+        return `${jenisLabel} | ${daerahLabel}`;
+    }
     const parlimenLabel = parlimenVal !== 'ALL' ? `Parlimen ${parlimenVal}` : 'Semua Parlimen';
     return `${jenisLabel} | ${daerahLabel} | ${parlimenLabel}`;
 }
@@ -2871,6 +2965,7 @@ function buildChatGptInfographicPrompt({ titleMalay, subtitleMalay, filterSummar
 }
 
 window.salinPromptInfografikProgram = async function() {
+    rebuildProgramStats(getProgramFilteredSchools());
     const progEntries = Object.keys(programStats || {}).map(name => {
         const sCurr = programStats[name]?.[yearCurrent] || { SR: 0, SM: 0, Total: 0 };
         const sPrev = programStats[name]?.[yearPrev] || { SR: 0, SM: 0, Total: 0 };
@@ -2918,7 +3013,7 @@ window.salinPromptInfografikProgram = async function() {
     const promptText = buildChatGptInfographicPrompt({
         titleMalay: `ANALISA KEKERAPAN PENYERTAAN PROGRAM PPPDM ${yearCurrent}`,
         subtitleMalay: `Perbandingan Penyertaan Sekolah Rendah & Sekolah Menengah (${yearPrev} vs ${yearCurrent})`,
-        filterSummary: `Tahun: ${yearCurrent} | ${getActiveScopeDescription()}`,
+        filterSummary: `Tahun: ${yearCurrent} | ${getActiveScopeDescription(activeProgramDaerahFilter, false)}`,
         kpiLines: [
             `- Card 1: "Jumlah Program Tersenarai" = "${totalProgramCount} Program"`,
             `- Card 2: "Jumlah Penyertaan ${yearCurrent}" = "${totalCurrPenyertaan} Penyertaan (${trendLabel})"`,
@@ -3007,7 +3102,7 @@ window.salinPromptInfografikPencapaian = async function() {
         `Tahun: ${yearCurrent}`,
         `Pertandingan: ${selectedProgLabel}`,
         `Peringkat: ${peringkatLabel}`,
-        getActiveScopeDescription()
+        getActiveScopeDescription(activePencapaianDaerahFilter, false)
     ];
     if (searchKeyword) {
         filterParts.push(`Carian: "${searchKeyword}"`);
