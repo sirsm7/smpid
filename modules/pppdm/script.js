@@ -2807,6 +2807,239 @@ window.downloadAllPencapaianCSV = function() {
     }
 };
 
+async function copyTextToClipboard(text) {
+    if (!text) return false;
+    if (navigator.clipboard && window.isSecureContext) {
+        try {
+            await navigator.clipboard.writeText(text);
+            return true;
+        } catch {}
+    }
+    try {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        textarea.style.pointerEvents = 'none';
+        document.body.appendChild(textarea);
+        textarea.select();
+        textarea.setSelectionRange(0, textarea.value.length);
+        const copied = document.execCommand('copy');
+        document.body.removeChild(textarea);
+        return Boolean(copied);
+    } catch {
+        return false;
+    }
+}
+
+function getActiveScopeDescription() {
+    const daerahVal = toUpperText(document.getElementById('filterDaerah')?.value, 'ALL');
+    const parlimenVal = toUpperText(document.getElementById('filterParlimen')?.value, 'ALL');
+    const jenisLabel = activeJenisFilter === 'SM'
+        ? 'Sekolah Menengah (SM)'
+        : activeJenisFilter === 'SR'
+            ? 'Sekolah Rendah (SR)'
+            : 'Semua Kategori Sekolah (SR & SM)';
+    const daerahLabel = daerahVal !== 'ALL' ? `Daerah ${daerahVal}` : 'Semua Daerah';
+    const parlimenLabel = parlimenVal !== 'ALL' ? `Parlimen ${parlimenVal}` : 'Semua Parlimen';
+    return `${jenisLabel} | ${daerahLabel} | ${parlimenLabel}`;
+}
+
+function buildChatGptInfographicPrompt({ titleMalay, subtitleMalay, filterSummary, kpiLines, breakdownLines }) {
+    return [
+        'Create a high-resolution professional widescreen infographic in 16:9 landscape aspect ratio.',
+        'VISUAL THEME & ART DIRECTION: Modern Low Poly geometric design aesthetic with crisp faceted polygonal surfaces, subtle gradient depth, clean modular data cards, bold typographic hierarchy, and balanced whitespace on a refined light-slate and indigo-emerald low-poly geometric backdrop.',
+        'STRICT PROHIBITION: Do NOT include any logos, official emblems, crests, coats of arms, seals, watermarks, or flags anywhere in the design.',
+        'LANGUAGE REQUIREMENT: All visible titles, headings, chart labels, KPI cards, badges, and captions inside the infographic MUST be written strictly in accurate, formal Bahasa Melayu.',
+        '',
+        'INFOGRAPHIC HEADER (IN BAHASA MELAYU):',
+        `- Main Title: "${titleMalay}"`,
+        `- Subtitle: "${subtitleMalay}"`,
+        `- Active Filter Context Badge: "${filterSummary}"`,
+        '',
+        'KEY SUMMARY METRIC CARDS (IN BAHASA MELAYU):',
+        ...kpiLines,
+        '',
+        'DETAILED DATA VISUALIZATION & BREAKDOWN (IN BAHASA MELAYU):',
+        ...breakdownLines,
+        '',
+        'LAYOUT & TYPOGRAPHY RULES:',
+        '- Organize into a clear 16:9 grid: top banner header, middle row of bold KPI summary cards, and bottom split panel featuring low-poly styled bar/comparison charts and ranked highlight cards.',
+        '- Ensure every Bahasa Melayu word and number is spelled accurately, sharply legible, with high contrast and zero overlapping text.'
+    ].join('\n');
+}
+
+window.salinPromptInfografikProgram = async function() {
+    const progEntries = Object.keys(programStats || {}).map(name => {
+        const sCurr = programStats[name]?.[yearCurrent] || { SR: 0, SM: 0, Total: 0 };
+        const sPrev = programStats[name]?.[yearPrev] || { SR: 0, SM: 0, Total: 0 };
+        return {
+            name: toUpperText(name),
+            currSr: Number(sCurr.SR) || 0,
+            currSm: Number(sCurr.SM) || 0,
+            currTotal: Number(sCurr.Total) || 0,
+            prevSr: Number(sPrev.SR) || 0,
+            prevSm: Number(sPrev.SM) || 0,
+            prevTotal: Number(sPrev.Total) || 0
+        };
+    });
+
+    const activeCurrPrograms = progEntries
+        .filter(p => p.currTotal > 0 || p.prevTotal > 0)
+        .sort((a, b) => (b.currTotal - a.currTotal) || (b.prevTotal - a.prevTotal));
+
+    if (activeCurrPrograms.length === 0) {
+        Swal.fire('TIADA DATA', `TIADA DATA PROGRAM DITAPIS UNTUK DIJANA PROMPT BAGI TAHUN ${yearCurrent}.`, 'info');
+        return;
+    }
+
+    const totalProgramCount = activeCurrPrograms.length;
+    const totalCurrPenyertaan = activeCurrPrograms.reduce((sum, p) => sum + p.currTotal, 0);
+    const totalCurrSr = activeCurrPrograms.reduce((sum, p) => sum + p.currSr, 0);
+    const totalCurrSm = activeCurrPrograms.reduce((sum, p) => sum + p.currSm, 0);
+    const totalPrevPenyertaan = activeCurrPrograms.reduce((sum, p) => sum + p.prevTotal, 0);
+    const diffTotal = totalCurrPenyertaan - totalPrevPenyertaan;
+    const trendLabel = diffTotal > 0
+        ? `Meningkat +${diffTotal} penyertaan berbanding ${yearPrev}`
+        : diffTotal < 0
+            ? `Menurun ${diffTotal} penyertaan berbanding ${yearPrev}`
+            : `Kekal sama berbanding ${yearPrev}`;
+
+    const topPrograms = activeCurrPrograms.slice(0, 8);
+    const breakdownLines = topPrograms.map((p, idx) =>
+        `- ${idx + 1}. "${p.name}": Tahun ${yearCurrent} = ${p.currTotal} penyertaan (SR: ${p.currSr}, SM: ${p.currSm}) | Tahun ${yearPrev} = ${p.prevTotal} penyertaan`
+    );
+
+    if (activeCurrPrograms.length > 8) {
+        breakdownLines.push(`- Note Footer: "Paparan 8 program teratas daripada keseluruhan ${activeCurrPrograms.length} program ditapis."`);
+    }
+
+    const promptText = buildChatGptInfographicPrompt({
+        titleMalay: `ANALISA KEKERAPAN PENYERTAAN PROGRAM PPPDM ${yearCurrent}`,
+        subtitleMalay: `Perbandingan Penyertaan Sekolah Rendah & Sekolah Menengah (${yearPrev} vs ${yearCurrent})`,
+        filterSummary: `Tahun: ${yearCurrent} | ${getActiveScopeDescription()}`,
+        kpiLines: [
+            `- Card 1: "Jumlah Program Tersenarai" = "${totalProgramCount} Program"`,
+            `- Card 2: "Jumlah Penyertaan ${yearCurrent}" = "${totalCurrPenyertaan} Penyertaan (${trendLabel})"`,
+            `- Card 3: "Pecahan Sekolah Rendah (SR) ${yearCurrent}" = "${totalCurrSr} Penyertaan"`,
+            `- Card 4: "Pecahan Sekolah Menengah (SM) ${yearCurrent}" = "${totalCurrSm} Penyertaan"`,
+            `- Card 5: "Jumlah Penyertaan ${yearPrev}" = "${totalPrevPenyertaan} Penyertaan"`
+        ],
+        breakdownLines
+    });
+
+    const copied = await copyTextToClipboard(promptText);
+    if (copied) {
+        Swal.fire({
+            icon: 'success',
+            title: 'PROMPT INFOGRAFIK DISALIN',
+            text: `ARAHAN 16:9 LOW POLY (${totalProgramCount} PROGRAM DITAPIS) SEDIA DITAMPAL KE CHATGPT.`,
+            timer: 2000,
+            showConfirmButton: false
+        });
+    } else {
+        Swal.fire('GAGAL SALIN AUTOMATIK', 'SILA BENARKAN AKSES PAPAN KERATAN PELAYAR ANDA.', 'warning');
+    }
+};
+
+window.salinPromptInfografikPencapaian = async function() {
+    const records = Array.isArray(filteredAllPencapaianForCSV) ? filteredAllPencapaianForCSV : [];
+    if (records.length === 0) {
+        Swal.fire('TIADA DATA', `TIADA REKOD PENCAPAIAN DITAPIS BAGI TAHUN ${yearCurrent}.`, 'info');
+        return;
+    }
+
+    const programSelect = document.getElementById('filterPencapaianProgram');
+    const selectedProgVal = programSelect?.value || 'ALL';
+    const selectedProgLabel = selectedProgVal !== 'ALL' && programSelect?.selectedOptions?.[0]
+        ? toUpperText(programSelect.selectedOptions[0].textContent)
+        : 'Semua Pertandingan';
+
+    const peringkatVal = toUpperText(document.getElementById('filterPencapaianPeringkat')?.value, 'ALL');
+    const peringkatLabel = peringkatVal !== 'ALL' ? peringkatVal : 'Negeri & Kebangsaan';
+    const searchKeyword = toUpperText(document.getElementById('searchPencapaianPppdm')?.value);
+
+    const totalRecords = records.length;
+    const countKebangsaan = records.filter(r => toUpperText(r.peringkat) === 'KEBANGSAAN').length;
+    const countNegeri = records.filter(r => toUpperText(r.peringkat) === 'NEGERI').length;
+    const uniqueSchoolsCount = new Set(records.map(r => toUpperText(r.kod_sekolah)).filter(Boolean)).size;
+    const srCount = records.filter(r => getSchoolType(r.kod_sekolah) === 'SR').length;
+    const smCount = records.filter(r => getSchoolType(r.kod_sekolah) === 'SM').length;
+
+    const awardCounts = {};
+    const schoolCounts = {};
+    records.forEach(r => {
+        const award = toUpperText(r.pencapaian, 'LAIN-LAIN');
+        awardCounts[award] = (awardCounts[award] || 0) + 1;
+
+        const kod = toUpperText(r.kod_sekolah);
+        if (kod) {
+            schoolCounts[kod] = (schoolCounts[kod] || 0) + 1;
+        }
+    });
+
+    const topAwards = Object.entries(awardCounts)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 6);
+
+    const topSchools = Object.entries(schoolCounts)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 5);
+
+    const highlightedWinners = [...records]
+        .sort((a, b) => getAchievementCompositeScore(b) - getAchievementCompositeScore(a))
+        .slice(0, 5);
+
+    const breakdownLines = [
+        '- Chart 1 (Donut/Bar - Pecahan Mengikut Tahap Pencapaian):',
+        ...topAwards.map(([award, count]) => `  * "${award}": ${count} rekod`),
+        '- Chart 2 (Top Sekolah Paling Cemerlang Dalam Tapisan):',
+        ...topSchools.map(([kod, count], idx) => `  * ${idx + 1}. "${resolveSchoolDisplayName(kod)} (${kod})": ${count} pencapaian`),
+        '- Highlight Cards (Pencapaian Tertinggi Terpilih):',
+        ...highlightedWinners.map(w => {
+            const schoolName = resolveSchoolDisplayName(w.kod_sekolah);
+            return `  * "${schoolName}" — ${toUpperText(w.pencapaian)} (${toUpperText(w.peringkat)}) dalam "${toUpperText(w.nama_program)}"`;
+        })
+    ];
+
+    const filterParts = [
+        `Tahun: ${yearCurrent}`,
+        `Pertandingan: ${selectedProgLabel}`,
+        `Peringkat: ${peringkatLabel}`,
+        getActiveScopeDescription()
+    ];
+    if (searchKeyword) {
+        filterParts.push(`Carian: "${searchKeyword}"`);
+    }
+
+    const promptText = buildChatGptInfographicPrompt({
+        titleMalay: `REKOD PENCAPAIAN TERTINGGI PPPDM ${yearCurrent}`,
+        subtitleMalay: `Rumusan Kecemerlangan Peringkat Negeri & Kebangsaan (${selectedProgLabel})`,
+        filterSummary: filterParts.join(' | '),
+        kpiLines: [
+            `- Card 1: "Jumlah Rekod Pencapaian" = "${totalRecords} Rekod"`,
+            `- Card 2: "Peringkat Kebangsaan" = "${countKebangsaan} Pencapaian"`,
+            `- Card 3: "Peringkat Negeri" = "${countNegeri} Pencapaian"`,
+            `- Card 4: "Sekolah Cemerlang Terlibat" = "${uniqueSchoolsCount} Sekolah (SR: ${srCount}, SM: ${smCount})"`
+        ],
+        breakdownLines
+    });
+
+    const copied = await copyTextToClipboard(promptText);
+    if (copied) {
+        Swal.fire({
+            icon: 'success',
+            title: 'PROMPT INFOGRAFIK DISALIN',
+            text: `ARAHAN 16:9 LOW POLY (${totalRecords} REKOD PENCAPAIAN DITAPIS) SEDIA DITAMPAL KE CHATGPT.`,
+            timer: 2000,
+            showConfirmButton: false
+        });
+    } else {
+        Swal.fire('GAGAL SALIN AUTOMATIK', 'SILA BENARKAN AKSES PAPAN KERATAN PELAYAR ANDA.', 'warning');
+    }
+};
+
 function populateEditSekolahDropdown(selectedKod = '') {
     const select = document.getElementById('editPppdmKodSekolah');
     if (!select) return;

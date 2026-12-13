@@ -299,6 +299,9 @@
                                 <option value="SM">SEKOLAH MENENGAH (SM)</option>
                                 <option value="SR">SEKOLAH RENDAH (SR)</option>
                             </select>
+                            <button type="button" id="btnPromptInfografikProgram" onclick="salinPromptInfografikProgram()" class="min-h-[44px] bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg text-xs font-black uppercase transition flex items-center justify-center gap-2 shadow-sm whitespace-nowrap">
+                                <i class="fas fa-wand-magic-sparkles"></i> Prompt Infografik
+                            </button>
                         </div>
                     </div>
                     
@@ -371,6 +374,9 @@
                                 Senarai Rekod Pencapaian (Negeri &amp; Kebangsaan) Tahun <span id="badgePencapaianYearTitle" class="text-indigo-600 font-black">-</span>
                             </h3>
                             <div class="flex flex-wrap items-center gap-2 w-full md:w-auto">
+                                <button type="button" id="btnPromptInfografikPencapaian" onclick="salinPromptInfografikPencapaian()" class="min-h-[44px] bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg text-xs font-black uppercase transition flex items-center justify-center gap-2 shadow-sm whitespace-nowrap">
+                                    <i class="fas fa-wand-magic-sparkles"></i> Prompt Infografik
+                                </button>
                                 <button type="button" onclick="downloadAllPencapaianCSV()" class="min-h-[44px] bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg text-xs font-bold uppercase transition flex items-center gap-2 shadow-sm whitespace-nowrap">
                                     <i class="fas fa-download"></i> Eksport CSV
                                 </button>
@@ -908,7 +914,7 @@
         </main>
     </div>
 
-    <script type="module" src="/modules/pppdm/script.js?v=2026.17"></script>
+    <script type="module" src="/modules/pppdm/script.js?v=2026.18"></script>
 
     <script>
         const referrer = document.referrer || '';
