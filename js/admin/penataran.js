@@ -6,7 +6,11 @@ import {
   PenataranService,
   PENATARAN_SCHEMA_VERSION,
   LIBAT_URUS_MAX_SCORE,
+  PPPDM_PENYERTAAN_MAX_SCORE,
+  PPPDM_PENCAPAIAN_MAX_SCORE,
   TARGET_GURU_CERTIFICATES,
+  calculatePppdmPenyertaanScore,
+  calculatePppdmPencapaianScore,
   getCurrentPenataranYear
 } from "/js/services/penataran.service.js";
 import { toggleLoading } from "/js/core/helpers.js";
@@ -24,6 +28,7 @@ let realtimeSubscribed = false;
 let deleteBusy = false;
 let detailSpiderChart = null;
 let libatUrusMapsByYear = {};
+let pppdmMapsByYear = {};
 
 function clearElement(el) {
   if (!el) {
@@ -154,6 +159,124 @@ function resolveLibatUrusInfo(item) {
   };
 }
 
+function getSavedPppdmAutoScore(dimensi) {
+  const safeDimensi = dimensi && typeof dimensi === "object" ? dimensi : {};
+  const saved =
+    safeDimensi.pppdm_auto && typeof safeDimensi.pppdm_auto === "object"
+      ? safeDimensi.pppdm_auto
+      : null;
+
+  if (saved) {
+    const penyertaanScore = calculatePppdmPenyertaanScore(saved.penyertaanCount);
+    const pencapaianScore = calculatePppdmPencapaianScore(
+      saved.negeriCount,
+      saved.kebangsaanCount
+    );
+    return penyertaanScore + pencapaianScore;
+  }
+
+  const jawapan =
+    safeDimensi.jawapan && typeof safeDimensi.jawapan === "object"
+      ? safeDimensi.jawapan
+      : {};
+  const legacyPenyertaanScore = calculatePppdmPenyertaanScore(
+    jawapan.ppdm_bil_penyertaan
+  );
+  const legacyNeg = Math.max(0, parseInt(jawapan.ppdm_pencapaian_negeri, 10) || 0);
+  const legacyKeb = Math.max(0, parseInt(jawapan.ppdm_pencapaian_kebangsaan, 10) || 0);
+  const legacyAnt = Math.max(0, parseInt(jawapan.ppdm_pencapaian_antarabangsa, 10) || 0);
+  const legacyPencapaianScore =
+    legacyAnt > 0 ? 3 : legacyKeb > 0 ? 2 : legacyNeg > 0 ? 1 : 0;
+
+  return legacyPenyertaanScore + legacyPencapaianScore;
+}
+
+function resolvePppdmInfo(item) {
+  const safeItem = item && typeof item === "object" ? item : {};
+  const yr = Number(safeItem.tahun) || getCurrentPenataranYear();
+  const targetYear = yr - 1;
+  const kod = String(safeItem.kod_sekolah || "").trim().toUpperCase();
+  const dimensi =
+    safeItem.skor_dimensi && typeof safeItem.skor_dimensi === "object"
+      ? safeItem.skor_dimensi
+      : {};
+  const saved =
+    dimensi.pppdm_auto && typeof dimensi.pppdm_auto === "object"
+      ? dimensi.pppdm_auto
+      : null;
+
+  const yearMap = pppdmMapsByYear[yr];
+  if (yearMap && typeof yearMap === "object") {
+    const live = yearMap[kod];
+    const penyertaanCount = Math.max(0, parseInt(live && live.penyertaanCount, 10) || 0);
+    const negeriCount = Math.max(0, parseInt(live && live.negeriCount, 10) || 0);
+    const kebangsaanCount = Math.max(0, parseInt(live && live.kebangsaanCount, 10) || 0);
+    const penyertaanScore = calculatePppdmPenyertaanScore(penyertaanCount);
+    const pencapaianScore = calculatePppdmPencapaianScore(
+      negeriCount,
+      kebangsaanCount
+    );
+    return {
+      kod_sekolah: kod,
+      assessmentYear: yr,
+      targetYear,
+      penyertaanCount,
+      negeriCount,
+      kebangsaanCount,
+      penyertaanScore,
+      pencapaianScore,
+      totalAutoScore: penyertaanScore + pencapaianScore,
+      programs: Array.isArray(live && live.programs) ? live.programs : []
+    };
+  }
+
+  if (saved) {
+    const penyertaanCount = Math.max(0, parseInt(saved.penyertaanCount, 10) || 0);
+    const negeriCount = Math.max(0, parseInt(saved.negeriCount, 10) || 0);
+    const kebangsaanCount = Math.max(0, parseInt(saved.kebangsaanCount, 10) || 0);
+    const penyertaanScore = calculatePppdmPenyertaanScore(penyertaanCount);
+    const pencapaianScore = calculatePppdmPencapaianScore(
+      negeriCount,
+      kebangsaanCount
+    );
+    return {
+      kod_sekolah: kod,
+      assessmentYear: yr,
+      targetYear: Number(saved.targetYear) || targetYear,
+      penyertaanCount,
+      negeriCount,
+      kebangsaanCount,
+      penyertaanScore,
+      pencapaianScore,
+      totalAutoScore: penyertaanScore + pencapaianScore,
+      programs: Array.isArray(saved.programs) ? saved.programs : []
+    };
+  }
+
+  const jawapan =
+    dimensi.jawapan && typeof dimensi.jawapan === "object" ? dimensi.jawapan : {};
+  const legacyCount = Math.max(0, parseInt(jawapan.ppdm_bil_penyertaan, 10) || 0);
+  const legacyNeg = Math.max(0, parseInt(jawapan.ppdm_pencapaian_negeri, 10) || 0);
+  const legacyKeb = Math.max(0, parseInt(jawapan.ppdm_pencapaian_kebangsaan, 10) || 0);
+  const legacyAnt = Math.max(0, parseInt(jawapan.ppdm_pencapaian_antarabangsa, 10) || 0);
+  const legacyPenyertaanScore = calculatePppdmPenyertaanScore(legacyCount);
+  const legacyPencapaianScore =
+    legacyAnt > 0 ? 3 : legacyKeb > 0 ? 2 : legacyNeg > 0 ? 1 : 0;
+
+  return {
+    kod_sekolah: kod,
+    assessmentYear: yr,
+    targetYear,
+    penyertaanCount: legacyCount,
+    negeriCount: legacyNeg,
+    kebangsaanCount: legacyKeb,
+    penyertaanScore: legacyPenyertaanScore,
+    pencapaianScore: legacyPencapaianScore,
+    totalAutoScore: legacyPenyertaanScore + legacyPencapaianScore,
+    programs: []
+  };
+}
+
 function computeEffectivePenataranMetrics(item) {
   const safeItem = item && typeof item === "object" ? item : {};
   const dimensi =
@@ -161,26 +284,35 @@ function computeEffectivePenataranMetrics(item) {
       ? safeItem.skor_dimensi
       : {};
   const luInfo = resolveLibatUrusInfo(safeItem);
+  const ppdmInfo = resolvePppdmInfo(safeItem);
   const savedLuScore = dimensi.libat_urus_delima
     ? Number(dimensi.libat_urus_delima.score) || 0
     : 0;
+  const savedPppdmAutoScore = getSavedPppdmAutoScore(dimensi);
   const savedMax = Number(dimensi.skor_maksimum) || 54;
   const rawScore = Number(safeItem.jumlah_skor) || 0;
   const effectiveMax = 57;
-  const effectiveScore = Math.max(0, rawScore - savedLuScore + luInfo.score);
-  const isUnchanged = savedMax === effectiveMax && savedLuScore === luInfo.score;
+  const effectiveScore = Math.max(
+    0,
+    rawScore - savedLuScore + luInfo.score - savedPppdmAutoScore + ppdmInfo.totalAutoScore
+  );
+  const isUnchanged =
+    savedMax === effectiveMax &&
+    savedLuScore === luInfo.score &&
+    savedPppdmAutoScore === ppdmInfo.totalAutoScore;
   const pctNum = (effectiveScore / effectiveMax) * 100;
   const effectivePercent = isUnchanged
     ? (safeItem.peratus ?? `${pctNum.toFixed(2)}%`)
     : `${pctNum.toFixed(2)}%`;
   const effectivePenarafan = isUnchanged
     ? (safeItem.penarafan || formatPenarafanFromPercent(pctNum))
-    : (rawScore > 0 || luInfo.score > 0
+    : (rawScore > 0 || luInfo.score > 0 || ppdmInfo.totalAutoScore > 0
         ? formatPenarafanFromPercent(pctNum)
         : (safeItem.penarafan || "1 Bintang (Lemah)"));
 
   return {
     _libatUrus: luInfo,
+    _pppdm: ppdmInfo,
     _effectiveScore: effectiveScore,
     _effectiveMax: effectiveMax,
     _effectivePercent: effectivePercent,
@@ -255,6 +387,36 @@ async function syncLibatUrusMapsForData(rawList, fallbackYear) {
   });
 }
 
+async function syncPppdmMapsForData(rawList, fallbackYear) {
+  const years = [
+    ...new Set(
+      (Array.isArray(rawList) ? rawList : [])
+        .map((r) => Number(r && r.tahun))
+        .filter((y) => !Number.isNaN(y) && y >= 2020)
+    )
+  ];
+  if (years.length === 0) {
+    years.push(Number(fallbackYear) || getCurrentPenataranYear());
+  }
+
+  const entries = await Promise.all(
+    years.map(async (yr) => {
+      try {
+        const res = await PenataranService.getPppdmCriteriaMap(yr);
+        return [yr, res && res.bySchool ? res.bySchool : {}];
+      } catch {
+        return [yr, null];
+      }
+    })
+  );
+
+  entries.forEach(([yr, mapObj]) => {
+    if (mapObj !== null) {
+      pppdmMapsByYear[yr] = mapObj;
+    }
+  });
+}
+
 async function silentRefreshPenataran() {
   if (!document.getElementById("tbodyAdminPenataran")) {
     return;
@@ -267,10 +429,12 @@ async function silentRefreshPenataran() {
       PenataranService.getAll(activeTahunPenataran),
       PenataranService.getAvailableYears()
     ]);
-    await syncLibatUrusMapsForData(
-      dataRaw,
-      activeTahunPenataran === "ALL" ? nowYear : activeTahunPenataran
-    );
+    const fallbackSyncYear =
+      activeTahunPenataran === "ALL" ? nowYear : activeTahunPenataran;
+    await Promise.all([
+      syncLibatUrusMapsForData(dataRaw, fallbackSyncYear),
+      syncPppdmMapsForData(dataRaw, fallbackSyncYear)
+    ]);
     availableTahunPenataran =
       Array.isArray(yearsList) && yearsList.length > 0 ? yearsList : [nowYear];
     const userRole = localStorage.getItem(APP_CONFIG.SESSION.USER_ROLE);
@@ -312,6 +476,32 @@ function ensureRealtimeSync() {
       onSync: async () => {
         await silentRefreshPenataran();
       }
+    }),
+    RealtimeManager.subscribeTable({
+      key: "admin_penataran_pppdm_penyertaan",
+      table: "smpid_pppdm_penyertaan",
+      primaryKey: "id",
+      cacheStore: "query_cache",
+      cachePrefix: "pppdm_penataran",
+      onChange: async () => {
+        await silentRefreshPenataran();
+      },
+      onSync: async () => {
+        await silentRefreshPenataran();
+      }
+    }),
+    RealtimeManager.subscribeTable({
+      key: "admin_penataran_pppdm_program",
+      table: "smpid_pppdm_program",
+      primaryKey: "id",
+      cacheStore: "query_cache",
+      cachePrefix: "pppdm_prog_penataran",
+      onChange: async () => {
+        await silentRefreshPenataran();
+      },
+      onSync: async () => {
+        await silentRefreshPenataran();
+      }
     })
   ]).catch(() => {
     realtimeSubscribed = false;
@@ -340,10 +530,12 @@ window.muatSenaraiPenataran = async function () {
       PenataranService.getAll(activeTahunPenataran),
       PenataranService.getAvailableYears()
     ]);
-    await syncLibatUrusMapsForData(
-      dataRaw,
-      activeTahunPenataran === "ALL" ? nowYear : activeTahunPenataran
-    );
+    const fallbackSyncYear =
+      activeTahunPenataran === "ALL" ? nowYear : activeTahunPenataran;
+    await Promise.all([
+      syncLibatUrusMapsForData(dataRaw, fallbackSyncYear),
+      syncPppdmMapsForData(dataRaw, fallbackSyncYear)
+    ]);
     availableTahunPenataran =
       Array.isArray(yearsList) && yearsList.length > 0 ? yearsList : [nowYear];
     const userRole = localStorage.getItem(APP_CONFIG.SESSION.USER_ROLE);
@@ -661,9 +853,18 @@ function renderJadualPenataran() {
       : "text-[9px] font-bold px-2 py-0.5 rounded border border-slate-200 bg-slate-100 text-slate-500 uppercase";
     luSpan.textContent = `LIBAT URUS ${luInfo.targetYear}: ${luInfo.statusLabel} (${luInfo.score}/${LIBAT_URUS_MAX_SCORE})`;
 
+    const ppdmInfo = item._pppdm || resolvePppdmInfo(item);
+    const ppdmMaxAuto = PPPDM_PENYERTAAN_MAX_SCORE + PPPDM_PENCAPAIAN_MAX_SCORE;
+    const ppdmSpan = document.createElement("span");
+    ppdmSpan.className = ppdmInfo.totalAutoScore > 0
+      ? "text-[9px] font-black px-2 py-0.5 rounded border border-amber-200 bg-amber-50 text-amber-800 uppercase"
+      : "text-[9px] font-bold px-2 py-0.5 rounded border border-slate-200 bg-slate-100 text-slate-500 uppercase";
+    ppdmSpan.textContent = `PPDM ${ppdmInfo.targetYear}: ${ppdmInfo.penyertaanCount} PROG | N:${ppdmInfo.negeriCount} K:${ppdmInfo.kebangsaanCount} (${ppdmInfo.totalAutoScore}/${ppdmMaxAuto})`;
+
     metaRow.appendChild(tahunSpan);
     metaRow.appendChild(daerahSpan);
     metaRow.appendChild(luSpan);
+    metaRow.appendChild(ppdmSpan);
     metaRow.appendChild(dateSpan);
     tdSchool.appendChild(schoolDiv);
     tdSchool.appendChild(metaRow);
@@ -817,9 +1018,10 @@ function resolveCertMethod3Summary(certStats) {
   };
 }
 
-function buildDetailItemList(jawapan, certStats, libatUrusInfo) {
+function buildDetailItemList(jawapan, certStats, libatUrusInfo, ppdmInfo) {
   const certSummary = resolveCertMethod3Summary(certStats);
   const safeLu = libatUrusInfo || resolveLibatUrusInfo({});
+  const safePppdm = ppdmInfo || resolvePppdmInfo({ skor_dimensi: { jawapan } });
   const dcsMap = {
     BEGINNER_NOVICE: "Beginner Novice",
     INTERMEDIATE_ADVANCED: "Intermediate Advanced",
@@ -855,12 +1057,12 @@ function buildDetailItemList(jawapan, certStats, libatUrusInfo) {
       `${safeLu.statusLabel} (${safeLu.count} laporan | Markah ${safeLu.score}/${LIBAT_URUS_MAX_SCORE})`
     ],
     [
-      "PPDM — Bilangan Penyertaan Tahun Sebelum",
-      jawapan.ppdm_bil_penyertaan !== undefined ? String(jawapan.ppdm_bil_penyertaan) : "-"
+      `PPDM — Bilangan Penyertaan Tahun Sebelum (${safePppdm.targetYear})`,
+      `${safePppdm.penyertaanCount} penyertaan (Auto | Markah ${safePppdm.penyertaanScore}/${PPPDM_PENYERTAAN_MAX_SCORE})`
     ],
     [
-      "PPDM — Pencapaian Tahun Sebelum (Negeri / Kebangsaan / Antarabangsa)",
-      `Negeri: ${jawapan.ppdm_pencapaian_negeri ?? 0} | Kebangsaan: ${jawapan.ppdm_pencapaian_kebangsaan ?? 0} | Antarabangsa: ${jawapan.ppdm_pencapaian_antarabangsa ?? 0}`
+      `PPDM — Pencapaian Tahun Sebelum (${safePppdm.targetYear}) (Negeri / Kebangsaan)`,
+      `Negeri: ${safePppdm.negeriCount} | Kebangsaan: ${safePppdm.kebangsaanCount} (Auto | Markah ${safePppdm.pencapaianScore}/${PPPDM_PENCAPAIAN_MAX_SCORE})`
     ],
     [
       "PPDM — Penyertaan BUKAN PPDM Tahun Sebelum",
@@ -932,8 +1134,17 @@ function extractComponentBreakdown(dimensi, item = null) {
   const skorPensijilan = komponen.pensijilan ? (Number(komponen.pensijilan.skor) || 0) : legacyPensijilanScore;
   const maxPensijilan = komponen.pensijilan && komponen.pensijilan.maksimum ? Number(komponen.pensijilan.maksimum) : 3;
 
+  const ppdmInfo =
+    item && item._pppdm
+      ? item._pppdm
+      : resolvePppdmInfo(item || { skor_dimensi: safeDimensi });
+  const savedPppdmAutoScore = getSavedPppdmAutoScore(safeDimensi);
   const rawPpdmSkor = komponen.ppdm ? (Number(komponen.ppdm.skor) || 0) : 0;
-  const skorPpdm = isSeparated ? rawPpdmSkor : Math.max(0, rawPpdmSkor - legacyDcsScore - legacyPensijilanScore);
+  const basePpdmCombined = isSeparated
+    ? rawPpdmSkor
+    : Math.max(0, rawPpdmSkor - legacyDcsScore - legacyPensijilanScore);
+  const skorPpdm =
+    Math.max(0, basePpdmCombined - savedPppdmAutoScore) + ppdmInfo.totalAutoScore;
   const maxPpdm = isSeparated && komponen.ppdm && komponen.ppdm.maksimum ? Number(komponen.ppdm.maksimum) : 9;
 
   const skorKeistimewaan = komponen.keistimewaan ? (Number(komponen.keistimewaan.skor) || 0) : 0;
@@ -1108,6 +1319,7 @@ window.paparButiranPenataran = function (kod, recordId = null) {
 
   const dimensi = item.skor_dimensi || {};
   const luInfo = item._libatUrus || resolveLibatUrusInfo(item);
+  const ppdmInfo = item._pppdm || resolvePppdmInfo(item);
   const breakdown = extractComponentBreakdown(dimensi, item);
   const jawapan = dimensi.jawapan || {};
   const certStats = dimensi.pensijilan_guru || {};
@@ -1238,7 +1450,7 @@ window.paparButiranPenataran = function (kod, recordId = null) {
 
   const tbody = document.createElement("tbody");
   tbody.className = "divide-y divide-slate-100";
-  buildDetailItemList(jawapan, certStats, luInfo).forEach(([title, answer]) => {
+  buildDetailItemList(jawapan, certStats, luInfo, ppdmInfo).forEach(([title, answer]) => {
     const tr = document.createElement("tr");
     const td1 = document.createElement("td");
     td1.className = "px-3 py-2 font-semibold text-slate-700";
@@ -1253,6 +1465,84 @@ window.paparButiranPenataran = function (kod, recordId = null) {
   table.appendChild(tbody);
   tableWrap.appendChild(table);
   wrapper.appendChild(tableWrap);
+
+  if (Array.isArray(ppdmInfo.programs) && ppdmInfo.programs.length > 0) {
+    const ppdmSection = document.createElement("div");
+    ppdmSection.className = "space-y-2";
+
+    const ppdmHeaderBar = document.createElement("div");
+    ppdmHeaderBar.className =
+      "px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-amber-900";
+
+    const ppdmHeaderTitle = document.createElement("span");
+    ppdmHeaderTitle.textContent = `Senarai Program PPDM Tahun ${ppdmInfo.targetYear} (Semakan Auto)`;
+
+    const ppdmHeaderBadge = document.createElement("span");
+    ppdmHeaderBadge.className =
+      "px-2.5 py-0.5 rounded-full bg-amber-600 text-white text-[10px] font-black uppercase tracking-wider";
+    ppdmHeaderBadge.textContent = `${ppdmInfo.penyertaanCount} Program • Markah ${ppdmInfo.totalAutoScore}/${PPPDM_PENYERTAAN_MAX_SCORE + PPPDM_PENCAPAIAN_MAX_SCORE}`;
+
+    ppdmHeaderBar.appendChild(ppdmHeaderTitle);
+    ppdmHeaderBar.appendChild(ppdmHeaderBadge);
+    ppdmSection.appendChild(ppdmHeaderBar);
+
+    const ppdmWrap = document.createElement("div");
+    ppdmWrap.className = "overflow-x-auto max-h-52 overflow-y-auto rounded-xl border border-slate-200";
+
+    const ppdmTable = document.createElement("table");
+    ppdmTable.className = "w-full text-xs text-left";
+
+    const ppdmThead = document.createElement("thead");
+    ppdmThead.className =
+      "bg-amber-50/70 text-[10px] font-black uppercase text-amber-800 border-b border-amber-100 sticky top-0";
+    const ppdmHeadTr = document.createElement("tr");
+    ["Nama Program", "Peringkat / Pencapaian"].forEach((h, i) => {
+      const th = document.createElement("th");
+      th.className = i === 0 ? "px-3 py-2" : "px-3 py-2 text-center";
+      th.textContent = h;
+      ppdmHeadTr.appendChild(th);
+    });
+    ppdmThead.appendChild(ppdmHeadTr);
+    ppdmTable.appendChild(ppdmThead);
+
+    const ppdmTbody = document.createElement("tbody");
+    ppdmTbody.className = "divide-y divide-slate-100";
+    ppdmInfo.programs.forEach((prog) => {
+      const tr = document.createElement("tr");
+
+      const tdNama = document.createElement("td");
+      tdNama.className = "px-3 py-2 font-semibold text-slate-700";
+      tdNama.textContent = prog.nama_program || "-";
+
+      const tdStatus = document.createElement("td");
+      tdStatus.className = "px-3 py-2 text-center";
+      const badge = document.createElement("span");
+      const lvl = String(prog.peringkat || "PENYERTAAN").toUpperCase();
+      const award = String(prog.pencapaian || "").toUpperCase();
+      if (lvl === "KEBANGSAAN") {
+        badge.className =
+          "inline-block px-2 py-0.5 rounded-md text-[10px] font-black bg-purple-100 text-purple-700 border border-purple-200";
+        badge.textContent = award ? `KEBANGSAAN • ${award}` : "KEBANGSAAN";
+      } else if (lvl === "NEGERI") {
+        badge.className =
+          "inline-block px-2 py-0.5 rounded-md text-[10px] font-black bg-blue-100 text-blue-700 border border-blue-200";
+        badge.textContent = award ? `NEGERI • ${award}` : "NEGERI";
+      } else {
+        badge.className =
+          "inline-block px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200";
+        badge.textContent = "PENYERTAAN";
+      }
+      tdStatus.appendChild(badge);
+
+      tr.appendChild(tdNama);
+      tr.appendChild(tdStatus);
+      ppdmTbody.appendChild(tr);
+    });
+    ppdmTable.appendChild(ppdmTbody);
+    ppdmWrap.appendChild(ppdmTable);
+    ppdmSection.appendChild(ppdmWrap);
+    wrapper.appendChild(ppdmSection);
+  }
 
   const certSummary = resolveCertMethod3Summary(certStats);
   const breakdownMap = certSummary.breakdownMap;
@@ -1483,7 +1773,7 @@ window.eksportPenataranCSV = function () {
   }
 
   let csvContent =
-    `BIL,TAHUN,KOD SEKOLAH,NAMA SEKOLAH,DAERAH,BIL GURU,BIL MURID,TARIKH SERAHAN,SKOR PENYELARAS ICT (MAX 15),SKOR ADMIN DELIMA (MAX 18),STATUS LIBAT URUS DELIMA (TAHUN SEBELUM),BIL LAPORAN LIBAT URUS,SKOR LIBAT URUS DELIMA (MAX 3),SKOR PPDM (MAX 9),SKOR DCS (MAX 3),SKOR PROGRAM PENSIJILAN (MAX 3),SKOR KEISTIMEWAAN SEKOLAH (MAX 9),JUMLAH MATA PENSIJILAN,PERATUS MATA PENSIJILAN (%),JUMLAH SKOR (MAX 57),PERATUS,PENARAFAN BINTANG,${TARGET_GURU_CERTIFICATES.map((c) => `"${c}"`).join(",")}\n`;
+    `BIL,TAHUN,KOD SEKOLAH,NAMA SEKOLAH,DAERAH,BIL GURU,BIL MURID,TARIKH SERAHAN,SKOR PENYELARAS ICT (MAX 15),SKOR ADMIN DELIMA (MAX 18),STATUS LIBAT URUS DELIMA (TAHUN SEBELUM),BIL LAPORAN LIBAT URUS,SKOR LIBAT URUS DELIMA (MAX 3),BIL PENYERTAAN PPDM (TAHUN SEBELUM),SKOR PENYERTAAN PPDM (MAX 3),BIL PENCAPAIAN PPDM NEGERI,BIL PENCAPAIAN PPDM KEBANGSAAN,SKOR PENCAPAIAN PPDM (MAX 3),SKOR PPDM (MAX 9),SKOR DCS (MAX 3),SKOR PROGRAM PENSIJILAN (MAX 3),SKOR KEISTIMEWAAN SEKOLAH (MAX 9),JUMLAH MATA PENSIJILAN,PERATUS MATA PENSIJILAN (%),JUMLAH SKOR (MAX 57),PERATUS,PENARAFAN BINTANG,${TARGET_GURU_CERTIFICATES.map((c) => `"${c}"`).join(",")}\n`;
 
   const senaraiKodPPD = APP_CONFIG.PPD_MAPPING
     ? Object.keys(APP_CONFIG.PPD_MAPPING)
@@ -1502,6 +1792,7 @@ window.eksportPenataranCSV = function () {
     const tarikh = s.updated_at ? new Date(s.updated_at).toLocaleDateString("ms-MY") : "-";
     const dimensi = s.skor_dimensi || {};
     const luInfo = s._libatUrus || resolveLibatUrusInfo(s);
+    const ppdmInfo = s._pppdm || resolvePppdmInfo(s);
     const breakdown = extractComponentBreakdown(dimensi, s);
     const effectiveSkor = Number(s._effectiveScore ?? s.jumlah_skor) || 0;
     const effectivePeratus = s._effectivePercent ?? s.peratus ?? 0;
@@ -1536,6 +1827,11 @@ window.eksportPenataranCSV = function () {
       luInfo.statusLabel,
       luInfo.count,
       luInfo.score,
+      ppdmInfo.penyertaanCount,
+      ppdmInfo.penyertaanScore,
+      ppdmInfo.negeriCount,
+      ppdmInfo.kebangsaanCount,
+      ppdmInfo.pencapaianScore,
       breakdown.skorPpdm,
       breakdown.skorDcs,
       breakdown.skorPensijilan,

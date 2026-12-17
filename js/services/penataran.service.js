@@ -8,8 +8,11 @@ import { envReady } from '../config/config.js';
 import { initDatabaseClient, getDatabaseClient } from '../core/db.js';
 import { libatUrusService } from './libat_urus.service.js';
 
-export const PENATARAN_SCHEMA_VERSION = '2026.4-pds';
+export const PENATARAN_SCHEMA_VERSION = '2026.5-pds';
 export const LIBAT_URUS_MAX_SCORE = 3;
+export const PPPDM_PENYERTAAN_MAX_SCORE = 3;
+export const PPPDM_PENCAPAIAN_MAX_SCORE = 3;
+const PPPDM_AUTO_PAGE_SIZE = 1000;
 
 export const PENATARAN_SECTIONS = Object.freeze([
     Object.freeze({
@@ -119,6 +122,192 @@ function calculateCertScoreFromPoints(totalPoints) {
     return 0;
 }
 
+export function calculatePppdmPenyertaanScore(count) {
+    const num = Math.max(0, parseInt(count, 10) || 0);
+    if (num > 5) {
+        return 3;
+    }
+    if (num >= 1) {
+        return 1;
+    }
+    return 0;
+}
+
+export function calculatePppdmPencapaianScore(negeriCount, kebangsaanCount) {
+    if (Math.max(0, parseInt(kebangsaanCount, 10) || 0) > 0) {
+        return 3;
+    }
+    if (Math.max(0, parseInt(negeriCount, 10) || 0) > 0) {
+        return 1;
+    }
+    return 0;
+}
+
+function getPppdmTierRank(peringkat) {
+    if (peringkat === 'KEBANGSAAN') {
+        return 2;
+    }
+    if (peringkat === 'NEGERI') {
+        return 1;
+    }
+    return 0;
+}
+
+function buildPppdmCriteriaEntry(kodSekolah, assessmentYear, targetYear, stats = {}) {
+    const resolvedAssessmentYear = Number(assessmentYear) || getCurrentPenataranYear();
+    const resolvedTargetYear = Number(targetYear) || (resolvedAssessmentYear - 1);
+    const normalizedKod = String(kodSekolah || '').trim().toUpperCase();
+    const penyertaanCount = Math.max(0, parseInt(stats.penyertaanCount, 10) || 0);
+    const negeriCount = Math.max(0, parseInt(stats.negeriCount, 10) || 0);
+    const kebangsaanCount = Math.max(0, parseInt(stats.kebangsaanCount, 10) || 0);
+    const penyertaanScore = calculatePppdmPenyertaanScore(penyertaanCount);
+    const pencapaianScore = calculatePppdmPencapaianScore(negeriCount, kebangsaanCount);
+    const programs = Array.isArray(stats.programs) ? stats.programs : [];
+
+    return {
+        kod_sekolah: normalizedKod,
+        assessmentYear: resolvedAssessmentYear,
+        targetYear: resolvedTargetYear,
+        penyertaanCount,
+        negeriCount,
+        kebangsaanCount,
+        penyertaanScore,
+        pencapaianScore,
+        totalAutoScore: penyertaanScore + pencapaianScore,
+        programs
+    };
+}
+
+async function fetchAllPppdmRows(db, tableName, selectClause, filters = [], orderCol = 'id') {
+    const allRows = [];
+    let from = 0;
+
+    while (true) {
+        const to = from + PPPDM_AUTO_PAGE_SIZE - 1;
+        let query = db.from(tableName).select(selectClause).range(from, to);
+
+        filters.forEach((f) => {
+            if (f && f.op === 'eq') {
+                query = query.eq(f.col, f.val);
+            }
+        });
+
+        if (orderCol) {
+            query = query.order(orderCol, { ascending: true });
+        }
+
+        const { data, error } = await query;
+        if (error) {
+            throw error;
+        }
+
+        const batch = Array.isArray(data) ? data : [];
+        allRows.push(...batch);
+
+        if (batch.length < PPPDM_AUTO_PAGE_SIZE) {
+            break;
+        }
+        from += PPPDM_AUTO_PAGE_SIZE;
+    }
+
+    return allRows;
+}
+
+function aggregatePppdmCriteriaRows(programRows, penyertaanRows, assessmentYear, targetYear) {
+    const programMap = new Map();
+    (Array.isArray(programRows) ? programRows : []).forEach((prog) => {
+        const progId = Number(prog && prog.id);
+        const nama = String(prog && prog.nama_program ? prog.nama_program : '')
+            .trim()
+            .toUpperCase();
+        if (!Number.isNaN(progId) && progId > 0 && nama) {
+            programMap.set(progId, nama);
+        }
+    });
+
+    const buckets = {};
+    const seenParticipation = new Set();
+
+    (Array.isArray(penyertaanRows) ? penyertaanRows : []).forEach((row) => {
+        if (!row || row.penyertaan !== true) {
+            return;
+        }
+        const kod = String(row.kod_sekolah || '').trim().toUpperCase();
+        const progId = Number(row.program_id);
+        if (!kod || !programMap.has(progId)) {
+            return;
+        }
+
+        const namaProgram = programMap.get(progId);
+        if (!buckets[kod]) {
+            buckets[kod] = {
+                penyertaanCount: 0,
+                negeriCount: 0,
+                kebangsaanCount: 0,
+                programEntries: new Map()
+            };
+        }
+
+        const bucket = buckets[kod];
+        const dedupKey = `${kod}|${targetYear}|${namaProgram}`;
+        if (!seenParticipation.has(dedupKey)) {
+            seenParticipation.add(dedupKey);
+            bucket.penyertaanCount += 1;
+        }
+
+        const rawPeringkat = String(row.peringkat || '').trim().toUpperCase();
+        const rawPencapaian = String(row.pencapaian || '').trim().toUpperCase();
+        const isValidAward =
+            Boolean(rawPencapaian) &&
+            (rawPeringkat === 'NEGERI' || rawPeringkat === 'KEBANGSAAN');
+
+        if (isValidAward) {
+            if (rawPeringkat === 'KEBANGSAAN') {
+                bucket.kebangsaanCount += 1;
+            } else {
+                bucket.negeriCount += 1;
+            }
+        }
+
+        const candidateEntry = {
+            nama_program: namaProgram,
+            peringkat: isValidAward ? rawPeringkat : 'PENYERTAAN',
+            pencapaian: isValidAward ? rawPencapaian : ''
+        };
+
+        const existingEntry = bucket.programEntries.get(namaProgram);
+        if (
+            !existingEntry ||
+            getPppdmTierRank(candidateEntry.peringkat) > getPppdmTierRank(existingEntry.peringkat) ||
+            (getPppdmTierRank(candidateEntry.peringkat) === getPppdmTierRank(existingEntry.peringkat) &&
+                Boolean(candidateEntry.pencapaian) &&
+                !existingEntry.pencapaian)
+        ) {
+            bucket.programEntries.set(namaProgram, candidateEntry);
+        }
+    });
+
+    const bySchool = {};
+    Object.entries(buckets).forEach(([kod, bucket]) => {
+        const programs = Array.from(bucket.programEntries.values()).sort((a, b) => {
+            const tierDiff = getPppdmTierRank(b.peringkat) - getPppdmTierRank(a.peringkat);
+            if (tierDiff !== 0) {
+                return tierDiff;
+            }
+            return a.nama_program.localeCompare(b.nama_program);
+        });
+
+        bySchool[kod] = buildPppdmCriteriaEntry(kod, assessmentYear, targetYear, {
+            penyertaanCount: bucket.penyertaanCount,
+            negeriCount: bucket.negeriCount,
+            kebangsaanCount: bucket.kebangsaanCount,
+            programs
+        });
+    });
+
+    return bySchool;
+}
+
 export function normalizePenataranRecord(record) {
     if (!record || typeof record !== 'object') {
         return record;
@@ -154,6 +343,41 @@ export function normalizePenataranRecord(record) {
             statusLabel: hasReport ? 'ADA' : 'TIADA',
             score: hasReport ? LIBAT_URUS_MAX_SCORE : 0
         };
+    }
+
+    const rawPppdmAuto =
+        rawDimensi.pppdm_auto &&
+        typeof rawDimensi.pppdm_auto === 'object' &&
+        !Array.isArray(rawDimensi.pppdm_auto)
+            ? rawDimensi.pppdm_auto
+            : null;
+
+    if (rawPppdmAuto) {
+        const normalizedPrograms = Array.isArray(rawPppdmAuto.programs)
+            ? rawPppdmAuto.programs
+                  .filter((p) => p && typeof p === 'object' && p.nama_program)
+                  .map((p) => ({
+                      nama_program: String(p.nama_program).trim().toUpperCase(),
+                      peringkat: ['NEGERI', 'KEBANGSAAN'].includes(
+                          String(p.peringkat || '').trim().toUpperCase()
+                      )
+                          ? String(p.peringkat).trim().toUpperCase()
+                          : 'PENYERTAAN',
+                      pencapaian: String(p.pencapaian || '').trim().toUpperCase()
+                  }))
+            : [];
+
+        rawDimensi.pppdm_auto = buildPppdmCriteriaEntry(
+            rawPppdmAuto.kod_sekolah || record.kod_sekolah,
+            rawPppdmAuto.assessmentYear || resolvedYear,
+            rawPppdmAuto.targetYear || (resolvedYear - 1),
+            {
+                penyertaanCount: rawPppdmAuto.penyertaanCount,
+                negeriCount: rawPppdmAuto.negeriCount,
+                kebangsaanCount: rawPppdmAuto.kebangsaanCount,
+                programs: normalizedPrograms
+            }
+        );
     }
 
     return {
@@ -352,6 +576,81 @@ export const PenataranService = {
         await resolveDbClient();
         const currYear = Number(currentYear) || getCurrentPenataranYear();
         return libatUrusService.getPenataranCriteriaMap(currYear);
+    },
+
+    async getPppdmCriteria(kodSekolah, currentYear = getCurrentPenataranYear()) {
+        const db = await resolveDbClient();
+        if (!db) {
+            throw new Error('Sambungan pangkalan data tidak tersedia.');
+        }
+        const assessmentYear = Number(currentYear) || getCurrentPenataranYear();
+        const targetYear = assessmentYear - 1;
+        const normalizedKod = String(kodSekolah || '').trim().toUpperCase();
+
+        if (!normalizedKod) {
+            return buildPppdmCriteriaEntry('', assessmentYear, targetYear);
+        }
+
+        const [programRows, penyertaanRows] = await Promise.all([
+            fetchAllPppdmRows(db, 'smpid_pppdm_program', 'id, nama_program', [], 'id'),
+            fetchAllPppdmRows(
+                db,
+                'smpid_pppdm_penyertaan',
+                'id, kod_sekolah, program_id, tahun, penyertaan, peringkat, pencapaian',
+                [
+                    { op: 'eq', col: 'kod_sekolah', val: normalizedKod },
+                    { op: 'eq', col: 'tahun', val: targetYear },
+                    { op: 'eq', col: 'penyertaan', val: true }
+                ],
+                'id'
+            )
+        ]);
+
+        const bySchool = aggregatePppdmCriteriaRows(
+            programRows,
+            penyertaanRows,
+            assessmentYear,
+            targetYear
+        );
+        return (
+            bySchool[normalizedKod] ||
+            buildPppdmCriteriaEntry(normalizedKod, assessmentYear, targetYear)
+        );
+    },
+
+    async getPppdmCriteriaMap(currentYear = getCurrentPenataranYear()) {
+        const db = await resolveDbClient();
+        if (!db) {
+            throw new Error('Sambungan pangkalan data tidak tersedia.');
+        }
+        const assessmentYear = Number(currentYear) || getCurrentPenataranYear();
+        const targetYear = assessmentYear - 1;
+
+        const [programRows, penyertaanRows] = await Promise.all([
+            fetchAllPppdmRows(db, 'smpid_pppdm_program', 'id, nama_program', [], 'id'),
+            fetchAllPppdmRows(
+                db,
+                'smpid_pppdm_penyertaan',
+                'id, kod_sekolah, program_id, tahun, penyertaan, peringkat, pencapaian',
+                [
+                    { op: 'eq', col: 'tahun', val: targetYear },
+                    { op: 'eq', col: 'penyertaan', val: true }
+                ],
+                'id'
+            )
+        ]);
+
+        const bySchool = aggregatePppdmCriteriaRows(
+            programRows,
+            penyertaanRows,
+            assessmentYear,
+            targetYear
+        );
+        return {
+            assessmentYear,
+            targetYear,
+            bySchool
+        };
     },
 
     async getAvailableYears() {

@@ -9,6 +9,10 @@ import {
     PenataranService,
     PENATARAN_SCHEMA_VERSION,
     LIBAT_URUS_MAX_SCORE,
+    PPPDM_PENYERTAAN_MAX_SCORE,
+    PPPDM_PENCAPAIAN_MAX_SCORE,
+    calculatePppdmPenyertaanScore,
+    calculatePppdmPencapaianScore,
     getCurrentPenataranYear
 } from '/js/services/penataran.service.js';
 import { SchoolService } from '/js/services/school.service.js';
@@ -48,6 +52,18 @@ let latestLibatUrusCriteria = {
     count: 0,
     statusLabel: 'TIADA',
     score: 0
+};
+let latestPppdmCriteria = {
+    kod_sekolah: '',
+    assessmentYear: initialActiveYear,
+    targetYear: initialActiveYear - 1,
+    penyertaanCount: 0,
+    negeriCount: 0,
+    kebangsaanCount: 0,
+    penyertaanScore: 0,
+    pencapaianScore: 0,
+    totalAutoScore: 0,
+    programs: []
 };
 
 const PENYELARAS_ICT_ITEMS = [
@@ -232,6 +248,12 @@ async function initPenataran() {
                     ...dimData.libat_urus_delima
                 };
             }
+            if (dimData && dimData.pppdm_auto) {
+                latestPppdmCriteria = {
+                    ...latestPppdmCriteria,
+                    ...dimData.pppdm_auto
+                };
+            }
         } else {
             hasCurrentYearRecord = false;
             if (sb) sb.classList.add('hidden');
@@ -239,7 +261,8 @@ async function initPenataran() {
 
         await Promise.all([
             refreshGuruCertifications(kodSekolah, false),
-            refreshLibatUrusCriteria(kodSekolah, activeYear)
+            refreshLibatUrusCriteria(kodSekolah, activeYear),
+            refreshPppdmCriteria(kodSekolah, activeYear)
         ]);
         calculateScore(true);
     } catch (e) {
@@ -372,28 +395,15 @@ function setupFormUI() {
         clearElement(ppdmContainer);
         const frag = document.createDocumentFragment();
 
-        const cardPenyertaan = document.createElement('div');
-        cardPenyertaan.className = 'bg-slate-50 p-5 rounded-2xl border border-slate-100 space-y-3';
-        const hPenyertaan = document.createElement('h5');
-        hPenyertaan.className = 'text-sm font-black text-slate-800';
-        hPenyertaan.textContent = 'Penyertaan PPDM Tahun Sebelum (Bilangan Penyertaan Keseluruhan)';
-        cardPenyertaan.appendChild(hPenyertaan);
-        cardPenyertaan.appendChild(createNumberField('ppdm_bil_penyertaan', 'Masukkan jumlah bilangan penyertaan keseluruhan tahun sebelum', '0'));
-        frag.appendChild(cardPenyertaan);
+        const autoPenyertaanHost = document.createElement('div');
+        autoPenyertaanHost.id = 'container-ppdm-penyertaan-auto';
+        autoPenyertaanHost.className = 'min-w-0';
+        frag.appendChild(autoPenyertaanHost);
 
-        const cardPencapaian = document.createElement('div');
-        cardPencapaian.className = 'bg-slate-50 p-5 rounded-2xl border border-slate-100 space-y-3';
-        const hPencapaian = document.createElement('h5');
-        hPencapaian.className = 'text-sm font-black text-slate-800';
-        hPencapaian.textContent = 'Pencapaian PPDM Tahun Sebelum';
-        const gridPencapaian = document.createElement('div');
-        gridPencapaian.className = 'grid grid-cols-1 sm:grid-cols-3 gap-3';
-        gridPencapaian.appendChild(createNumberField('ppdm_pencapaian_negeri', 'Bilangan Peringkat Negeri', '0'));
-        gridPencapaian.appendChild(createNumberField('ppdm_pencapaian_kebangsaan', 'Bilangan Peringkat Kebangsaan', '0'));
-        gridPencapaian.appendChild(createNumberField('ppdm_pencapaian_antarabangsa', 'Bilangan Peringkat Antarabangsa', '0'));
-        cardPencapaian.appendChild(hPencapaian);
-        cardPencapaian.appendChild(gridPencapaian);
-        frag.appendChild(cardPencapaian);
+        const autoPencapaianHost = document.createElement('div');
+        autoPencapaianHost.id = 'container-ppdm-pencapaian-auto';
+        autoPencapaianHost.className = 'min-w-0';
+        frag.appendChild(autoPencapaianHost);
 
         const cardBukanPpdm = document.createElement('div');
         cardBukanPpdm.className = 'bg-slate-50 p-5 rounded-2xl border border-slate-100 space-y-4';
@@ -449,6 +459,7 @@ function setupFormUI() {
         frag.appendChild(cardBukanPpdm);
 
         ppdmContainer.appendChild(frag);
+        renderPppdmAutoSummaryUI(latestPppdmCriteria, false);
     }
 
     const dcsContainer = document.getElementById('container-dcs');
@@ -923,6 +934,279 @@ function renderLibatUrusSummaryUI(criteria) {
     container.appendChild(card);
 }
 
+async function refreshPppdmCriteria(kodSekolah, currentYear = getCurrentPenataranYear()) {
+    const activeYear = Number(currentYear) || getCurrentPenataranYear();
+    const targetYear = activeYear - 1;
+    const normalizedKod = String(kodSekolah || '').trim().toUpperCase();
+    let isFallbackError = false;
+
+    try {
+        const result = await PenataranService.getPppdmCriteria(normalizedKod, activeYear);
+        latestPppdmCriteria = {
+            kod_sekolah: normalizedKod,
+            assessmentYear: activeYear,
+            targetYear: Number(result && result.targetYear) || targetYear,
+            penyertaanCount: Math.max(0, parseInt(result && result.penyertaanCount, 10) || 0),
+            negeriCount: Math.max(0, parseInt(result && result.negeriCount, 10) || 0),
+            kebangsaanCount: Math.max(0, parseInt(result && result.kebangsaanCount, 10) || 0),
+            penyertaanScore: Math.max(0, parseInt(result && result.penyertaanScore, 10) || 0),
+            pencapaianScore: Math.max(0, parseInt(result && result.pencapaianScore, 10) || 0),
+            totalAutoScore: Math.max(0, parseInt(result && result.totalAutoScore, 10) || 0),
+            programs: Array.isArray(result && result.programs) ? result.programs : []
+        };
+    } catch {
+        isFallbackError = true;
+        const hasSavedSnapshot =
+            latestPppdmCriteria &&
+            latestPppdmCriteria.kod_sekolah === normalizedKod &&
+            Number(latestPppdmCriteria.targetYear) === targetYear;
+        if (!hasSavedSnapshot) {
+            latestPppdmCriteria = {
+                kod_sekolah: normalizedKod,
+                assessmentYear: activeYear,
+                targetYear,
+                penyertaanCount: 0,
+                negeriCount: 0,
+                kebangsaanCount: 0,
+                penyertaanScore: 0,
+                pencapaianScore: 0,
+                totalAutoScore: 0,
+                programs: []
+            };
+        }
+    }
+
+    renderPppdmAutoSummaryUI(latestPppdmCriteria, isFallbackError);
+}
+
+function renderPppdmAutoSummaryUI(criteria, isFallbackError = false) {
+    const penyertaanHost = document.getElementById('container-ppdm-penyertaan-auto');
+    const pencapaianHost = document.getElementById('container-ppdm-pencapaian-auto');
+    const targetYear = Number(criteria && criteria.targetYear) || (getCurrentPenataranYear() - 1);
+    const penyertaanCount = Math.max(0, parseInt(criteria && criteria.penyertaanCount, 10) || 0);
+    const negeriCount = Math.max(0, parseInt(criteria && criteria.negeriCount, 10) || 0);
+    const kebangsaanCount = Math.max(0, parseInt(criteria && criteria.kebangsaanCount, 10) || 0);
+    const penyertaanScore = calculatePppdmPenyertaanScore(penyertaanCount);
+    const pencapaianScore = calculatePppdmPencapaianScore(negeriCount, kebangsaanCount);
+    const programs = Array.isArray(criteria && criteria.programs) ? criteria.programs : [];
+
+    if (penyertaanHost) {
+        clearElement(penyertaanHost);
+
+        const card = document.createElement('div');
+        card.className = 'bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-3';
+
+        const topRow = document.createElement('div');
+        topRow.className = 'flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4';
+
+        const leftCol = document.createElement('div');
+        leftCol.className = 'space-y-1 min-w-0';
+
+        const titleRow = document.createElement('div');
+        titleRow.className = 'flex flex-wrap items-center gap-2';
+
+        const hTitle = document.createElement('h5');
+        hTitle.className = 'text-sm font-black text-slate-800 wrap-safe';
+        hTitle.textContent = 'Penyertaan PPDM Tahun Sebelum (Bilangan Penyertaan Keseluruhan)';
+
+        const autoTag = document.createElement('span');
+        autoTag.className = 'px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-blue-100 text-blue-800 border border-blue-200';
+        autoTag.textContent = 'Semakan Auto';
+
+        titleRow.appendChild(hTitle);
+        titleRow.appendChild(autoTag);
+
+        const descP = document.createElement('p');
+        descP.className = 'text-xs text-slate-500 font-medium leading-relaxed wrap-safe';
+        descP.textContent = penyertaanCount > 0
+            ? `Data ditarik automatik daripada modul PPDM bagi tahun ${targetYear} (${penyertaanCount} penyertaan unik • Julat: 1–5 = 1 markah, >5 = 3 markah).`
+            : `Tiada rekod penyertaan modul PPDM bagi tahun ${targetYear} dikesan untuk sekolah ini (0 markah).`;
+
+        leftCol.appendChild(titleRow);
+        leftCol.appendChild(descP);
+
+        const rightCol = document.createElement('div');
+        rightCol.className = 'flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto justify-end';
+
+        const scoreBadge = document.createElement('span');
+        scoreBadge.className = penyertaanScore > 0
+            ? 'px-3 py-2 rounded-xl text-xs font-black bg-emerald-50 text-emerald-700 border border-emerald-200'
+            : 'px-3 py-2 rounded-xl text-xs font-black bg-slate-100 text-slate-500 border border-slate-200';
+        scoreBadge.textContent = `${penyertaanScore} / ${PPPDM_PENYERTAAN_MAX_SCORE} Markah`;
+
+        const countPill = document.createElement('div');
+        countPill.className = penyertaanCount > 0
+            ? 'min-h-[44px] px-5 py-2.5 flex items-center justify-center gap-2 rounded-xl border-2 border-emerald-600 bg-emerald-600 text-white font-black text-xs tracking-wider shadow-sm'
+            : 'min-h-[44px] px-5 py-2.5 flex items-center justify-center gap-2 rounded-xl border-2 border-slate-700 bg-slate-700 text-white font-black text-xs tracking-wider shadow-sm';
+        countPill.textContent = `${penyertaanCount} Penyertaan`;
+
+        rightCol.appendChild(scoreBadge);
+        rightCol.appendChild(countPill);
+
+        topRow.appendChild(leftCol);
+        topRow.appendChild(rightCol);
+        card.appendChild(topRow);
+
+        if (isFallbackError) {
+            const warnP = document.createElement('p');
+            warnP.className = 'text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2';
+            warnP.textContent = 'Gagal menyegerak data terkini modul PPPDM. Paparan menggunakan rekod sandaran semasa jika tersedia.';
+            card.appendChild(warnP);
+        }
+
+        if (programs.length > 0) {
+            const listWrap = document.createElement('div');
+            listWrap.className = 'pt-3 border-t border-slate-200 space-y-2';
+
+            const listLabel = document.createElement('p');
+            listLabel.className = 'text-[10px] font-black text-slate-500 uppercase tracking-wider';
+            listLabel.textContent = `Senarai Program PPDM Tahun ${targetYear} (Semakan Sekolah)`;
+            listWrap.appendChild(listLabel);
+
+            const tableWrap = document.createElement('div');
+            tableWrap.className = 'overflow-x-auto max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-white';
+
+            const table = document.createElement('table');
+            table.className = 'w-full text-xs text-left';
+
+            const thead = document.createElement('thead');
+            thead.className = 'bg-slate-100 text-[10px] font-black uppercase text-slate-500 border-b border-slate-200 sticky top-0';
+            const headTr = document.createElement('tr');
+            ['Nama Program', 'Peringkat / Pencapaian'].forEach((heading, idx) => {
+                const th = document.createElement('th');
+                th.className = idx === 0 ? 'px-3 py-2' : 'px-3 py-2 text-center';
+                th.textContent = heading;
+                headTr.appendChild(th);
+            });
+            thead.appendChild(headTr);
+            table.appendChild(thead);
+
+            const tbody = document.createElement('tbody');
+            tbody.className = 'divide-y divide-slate-100';
+            const tbodyFrag = document.createDocumentFragment();
+            programs.forEach((prog) => {
+                const tr = document.createElement('tr');
+
+                const tdNama = document.createElement('td');
+                tdNama.className = 'px-3 py-2 font-semibold text-slate-700 wrap-safe';
+                tdNama.textContent = prog.nama_program || '-';
+
+                const tdStatus = document.createElement('td');
+                tdStatus.className = 'px-3 py-2 text-center';
+                const badge = document.createElement('span');
+                const lvl = String(prog.peringkat || 'PENYERTAAN').toUpperCase();
+                const award = String(prog.pencapaian || '').toUpperCase();
+                if (lvl === 'KEBANGSAAN') {
+                    badge.className = 'inline-block px-2 py-0.5 rounded-md text-[10px] font-black bg-purple-100 text-purple-700 border border-purple-200 wrap-safe';
+                    badge.textContent = award ? `KEBANGSAAN • ${award}` : 'KEBANGSAAN';
+                } else if (lvl === 'NEGERI') {
+                    badge.className = 'inline-block px-2 py-0.5 rounded-md text-[10px] font-black bg-blue-100 text-blue-700 border border-blue-200 wrap-safe';
+                    badge.textContent = award ? `NEGERI • ${award}` : 'NEGERI';
+                } else {
+                    badge.className = 'inline-block px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200';
+                    badge.textContent = 'PENYERTAAN';
+                }
+                tdStatus.appendChild(badge);
+
+                tr.appendChild(tdNama);
+                tr.appendChild(tdStatus);
+                tbodyFrag.appendChild(tr);
+            });
+            tbody.appendChild(tbodyFrag);
+            table.appendChild(tbody);
+            tableWrap.appendChild(table);
+            listWrap.appendChild(tableWrap);
+            card.appendChild(listWrap);
+        }
+
+        penyertaanHost.appendChild(card);
+    }
+
+    if (pencapaianHost) {
+        clearElement(pencapaianHost);
+
+        const card = document.createElement('div');
+        card.className = 'bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-4';
+
+        const topRow = document.createElement('div');
+        topRow.className = 'flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3';
+
+        const leftCol = document.createElement('div');
+        leftCol.className = 'space-y-1 min-w-0';
+
+        const titleRow = document.createElement('div');
+        titleRow.className = 'flex flex-wrap items-center gap-2';
+
+        const hTitle = document.createElement('h5');
+        hTitle.className = 'text-sm font-black text-slate-800 wrap-safe';
+        hTitle.textContent = 'Pencapaian PPDM Tahun Sebelum';
+
+        const autoTag = document.createElement('span');
+        autoTag.className = 'px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-blue-100 text-blue-800 border border-blue-200';
+        autoTag.textContent = 'Semakan Auto';
+
+        titleRow.appendChild(hTitle);
+        titleRow.appendChild(autoTag);
+
+        const descP = document.createElement('p');
+        descP.className = 'text-xs text-slate-500 font-medium leading-relaxed wrap-safe';
+        descP.textContent = kebangsaanCount > 0
+            ? `Pencapaian tertinggi tahun ${targetYear}: Peringkat Kebangsaan (Tiada = 0, Negeri = 1 markah, Kebangsaan = 3 markah).`
+            : negeriCount > 0
+                ? `Pencapaian tertinggi tahun ${targetYear}: Peringkat Negeri (Tiada = 0, Negeri = 1 markah, Kebangsaan = 3 markah).`
+                : `Tiada pencapaian peringkat Negeri atau Kebangsaan dikesan dalam modul PPDM bagi tahun ${targetYear} (0 markah).`;
+
+        leftCol.appendChild(titleRow);
+        leftCol.appendChild(descP);
+
+        const scoreBadge = document.createElement('span');
+        scoreBadge.className = pencapaianScore > 0
+            ? 'px-3 py-2 rounded-xl text-xs font-black bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0'
+            : 'px-3 py-2 rounded-xl text-xs font-black bg-slate-100 text-slate-500 border border-slate-200 shrink-0';
+        scoreBadge.textContent = `${pencapaianScore} / ${PPPDM_PENCAPAIAN_MAX_SCORE} Markah`;
+
+        topRow.appendChild(leftCol);
+        topRow.appendChild(scoreBadge);
+        card.appendChild(topRow);
+
+        const gridStats = document.createElement('div');
+        gridStats.className = 'grid grid-cols-1 sm:grid-cols-2 gap-3';
+
+        [
+            {
+                label: 'Bilangan Peringkat Negeri',
+                value: negeriCount,
+                boxCls: 'bg-white p-4 rounded-xl border border-blue-200 flex items-center justify-between gap-3',
+                valCls: 'text-2xl font-black text-blue-700'
+            },
+            {
+                label: 'Bilangan Peringkat Kebangsaan',
+                value: kebangsaanCount,
+                boxCls: 'bg-white p-4 rounded-xl border border-purple-200 flex items-center justify-between gap-3',
+                valCls: 'text-2xl font-black text-purple-700'
+            }
+        ].forEach((stat) => {
+            const box = document.createElement('div');
+            box.className = stat.boxCls;
+
+            const lblSpan = document.createElement('span');
+            lblSpan.className = 'text-xs font-bold text-slate-600 wrap-safe';
+            lblSpan.textContent = stat.label;
+
+            const valSpan = document.createElement('span');
+            valSpan.className = stat.valCls;
+            valSpan.textContent = String(stat.value);
+
+            box.appendChild(lblSpan);
+            box.appendChild(valSpan);
+            gridStats.appendChild(box);
+        });
+
+        card.appendChild(gridStats);
+        pencapaianHost.appendChild(card);
+    }
+}
+
 function hydrateSavedAnswers(jawapan) {
     if (!jawapan || typeof jawapan !== 'object') return;
 
@@ -930,10 +1214,6 @@ function hydrateSavedAnswers(jawapan) {
     ADMIN_DELIMA_ITEMS.forEach((item) => setRadioValue(item.key, jawapan[item.key]));
 
     const numberFields = [
-        'ppdm_bil_penyertaan',
-        'ppdm_pencapaian_negeri',
-        'ppdm_pencapaian_kebangsaan',
-        'ppdm_pencapaian_antarabangsa',
         'bukan_ppdm_negeri',
         'bukan_ppdm_kebangsaan',
         'bukan_ppdm_antarabangsa'
@@ -997,30 +1277,16 @@ window.calculateScore = function(isSilentInit = false) {
         }
     });
 
-    const bilPenyertaanPpdm = getIntInputValue('ppdm_bil_penyertaan');
-    let skorPenyertaanPpdm = 0;
-    if (bilPenyertaanPpdm !== null) {
-        answers.ppdm_bil_penyertaan = bilPenyertaanPpdm;
-        answeredCount += 1;
-        manualAnsweredCount += 1;
-        if (bilPenyertaanPpdm > 5) {
-            skorPenyertaanPpdm = 3;
-        } else if (bilPenyertaanPpdm >= 1) {
-            skorPenyertaanPpdm = 1;
-        }
-    }
+    const ppdmPenyertaanCount = Math.max(0, parseInt(latestPppdmCriteria && latestPppdmCriteria.penyertaanCount, 10) || 0);
+    const ppdmNeg = Math.max(0, parseInt(latestPppdmCriteria && latestPppdmCriteria.negeriCount, 10) || 0);
+    const ppdmKeb = Math.max(0, parseInt(latestPppdmCriteria && latestPppdmCriteria.kebangsaanCount, 10) || 0);
+    const skorPenyertaanPpdm = calculatePppdmPenyertaanScore(ppdmPenyertaanCount);
+    const skorPencapaianPpdm = calculatePppdmPencapaianScore(ppdmNeg, ppdmKeb);
 
-    const ppdmNeg = getIntInputValue('ppdm_pencapaian_negeri');
-    const ppdmKeb = getIntInputValue('ppdm_pencapaian_kebangsaan');
-    const ppdmAnt = getIntInputValue('ppdm_pencapaian_antarabangsa');
-    if (ppdmNeg !== null) answers.ppdm_pencapaian_negeri = ppdmNeg;
-    if (ppdmKeb !== null) answers.ppdm_pencapaian_kebangsaan = ppdmKeb;
-    if (ppdmAnt !== null) answers.ppdm_pencapaian_antarabangsa = ppdmAnt;
-    if (ppdmNeg !== null || ppdmKeb !== null || ppdmAnt !== null) {
-        answeredCount += 1;
-        manualAnsweredCount += 1;
-    }
-    const skorPencapaianPpdm = resolveHighestTierScore(ppdmNeg, ppdmKeb, ppdmAnt);
+    answers.ppdm_bil_penyertaan = ppdmPenyertaanCount;
+    answers.ppdm_pencapaian_negeri = ppdmNeg;
+    answers.ppdm_pencapaian_kebangsaan = ppdmKeb;
+    answeredCount += 2;
 
     const bukanPpdmStatus = getRadioValue('bukan_ppdm_status');
     let skorBukanPpdm = 0;
@@ -1204,6 +1470,7 @@ async function triggerAutoSave(calcResult) {
         jawapan: calcResult.answers,
         pensijilan_guru: latestGuruCertStats,
         libat_urus_delima: latestLibatUrusCriteria,
+        pppdm_auto: latestPppdmCriteria,
         skor_maksimum: COMPONENT_MAX_SCORES.total
     };
 
@@ -1317,14 +1584,21 @@ function buildReviewRows(answers) {
         status: `${luStatus} (${luCount} laporan | Markah ${latestLibatUrusCriteria.score}/${LIBAT_URUS_MAX_SCORE})`
     });
 
+    const ppdmTargetYear = Number(latestPppdmCriteria && latestPppdmCriteria.targetYear) || (getCurrentPenataranYear() - 1);
+    const ppdmCount = Math.max(0, parseInt(latestPppdmCriteria && latestPppdmCriteria.penyertaanCount, 10) || 0);
+    const ppdmNeg = Math.max(0, parseInt(latestPppdmCriteria && latestPppdmCriteria.negeriCount, 10) || 0);
+    const ppdmKeb = Math.max(0, parseInt(latestPppdmCriteria && latestPppdmCriteria.kebangsaanCount, 10) || 0);
+    const ppdmPenyertaanSkor = calculatePppdmPenyertaanScore(ppdmCount);
+    const ppdmPencapaianSkor = calculatePppdmPencapaianScore(ppdmNeg, ppdmKeb);
+
     rows.push({
-        title: 'PPDM — Penyertaan PPDM Tahun Sebelum (Bilangan Keseluruhan)',
-        status: answers.ppdm_bil_penyertaan !== undefined ? `${answers.ppdm_bil_penyertaan} penyertaan` : 'BELUM DIISI'
+        title: `PPDM — Penyertaan PPDM Tahun Sebelum (${ppdmTargetYear})`,
+        status: `${ppdmCount} penyertaan (Auto | Markah ${ppdmPenyertaanSkor}/${PPPDM_PENYERTAAN_MAX_SCORE})`
     });
 
     rows.push({
-        title: 'PPDM — Pencapaian PPDM Tahun Sebelum (Negeri / Kebangsaan / Antarabangsa)',
-        status: `Negeri: ${answers.ppdm_pencapaian_negeri ?? 0} | Kebangsaan: ${answers.ppdm_pencapaian_kebangsaan ?? 0} | Antarabangsa: ${answers.ppdm_pencapaian_antarabangsa ?? 0}`
+        title: `PPDM — Pencapaian PPDM Tahun Sebelum (${ppdmTargetYear}) (Negeri / Kebangsaan)`,
+        status: `Negeri: ${ppdmNeg} | Kebangsaan: ${ppdmKeb} (Auto | Markah ${ppdmPencapaianSkor}/${PPPDM_PENCAPAIAN_MAX_SCORE})`
     });
 
     const bukanStatus = answers.bukan_ppdm_status || 'BELUM DIISI';
